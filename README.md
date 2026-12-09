@@ -1,6 +1,10 @@
-# ScrubRS
+<div align="center">
+  <img src="assets/logo.webp" alt="ScrubRS Logo" width="120" />
+  <h1>ScrubRS</h1>
+  <p>A fast, lightweight Windows file and folder shredder built in Rust with <code>egui</code>.</p>
+</div>
 
-A fast, lightweight Windows file and folder shredder built in Rust with `egui`. ScrubRS securely overwrites file contents, obfuscates file and directory names, and removes them permanently—bypassing the Windows Recycle Bin. It works both as a desktop GUI app and a command-line utility.
+ScrubRS securely overwrites file contents, obfuscates file/directory names, and removes them permanently (bypassing the Windows Recycle Bin) via GUI or CLI.
 
 ## Features
 
@@ -18,7 +22,7 @@ A fast, lightweight Windows file and folder shredder built in Rust with `egui`. 
 ## Installation
 
 ### Windows Installer (Recommended)
-1. Download `ScrubRS-Setup.exe` from the Releases page.
+1. Download `ScrubRS-Setup.exe` from the [Releases page](https://github.com/andrei0x309/ScrubRS/releases).
 2. Run the setup wizard. During installation, you can optionally:
    - Create a desktop shortcut
    - Add **Scrub with ScrubRS** to the Windows Explorer right-click menu
@@ -35,6 +39,14 @@ cd ScrubRS
 cargo build --release
 ```
 The compiled executable will be generated at `target\release\ScrubRS.exe`.
+
+## Demo & Screenshots
+
+https://github.com/user-attachments/assets/8d12b246-f265-45aa-b188-0fc5adeedf77
+
+| Shredder Tab | Options Tab | Explorer Context Menu |
+| :---: | :---: | :---: |
+| ![Shredder Tab](assets/screenshots/gui_main.webp) | ![Options Tab](assets/screenshots/gui_options.webp) | ![Explorer Context Menu](assets/screenshots/context.webp) |
 
 ## Usage
 
