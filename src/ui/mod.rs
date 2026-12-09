@@ -135,8 +135,13 @@ impl eframe::App for ScrubApp {
         let busy = self.is_shredding.load(Ordering::SeqCst);
 
         if let Ok(mut incoming) = self.incoming_ipc.lock() {
-            for path in incoming.drain(..) {
-                self.enqueue_target(path);
+            if !incoming.is_empty() {
+                for path in incoming.drain(..) {
+                    self.enqueue_target(path);
+                }
+                if !busy {
+                    self.tab = ActiveTab::Shredder;
+                }
             }
         }
 
