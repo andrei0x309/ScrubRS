@@ -15,7 +15,6 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
-ChangesEnvironment=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional options:"
@@ -52,6 +51,15 @@ Filename: "{app}\ScrubRS.exe"; Description: "Launch ScrubRS"; Flags: nowait post
 [Code]
 const
   EnvironmentKey = 'Environment';
+  WM_SETTINGCHANGE = $001A;
+
+function SendNotifyMessageW(hWnd: HWND; Msg: Cardinal; wParam: LongInt; lParam: string): BOOL;
+  external 'SendNotifyMessageW@user32.dll stdcall';
+
+procedure NotifyEnvironmentChange;
+begin
+  SendNotifyMessageW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, 'Environment');
+end;
 
 procedure EnvAddPath(PathToAdd: string);
 var
@@ -67,7 +75,8 @@ begin
     Paths := Paths + ';';
 
   Paths := Paths + PathToAdd;
-  RegWriteExpandStringValue(HKEY_CURRENT_USER, EnvironmentKey, 'Path', Paths);
+  if RegWriteExpandStringValue(HKEY_CURRENT_USER, EnvironmentKey, 'Path', Paths) then
+    NotifyEnvironmentChange;
 end;
 
 procedure EnvRemovePath(PathToRemove: string);
@@ -86,7 +95,8 @@ begin
   if (Length(Paths) > 0) and (Paths[Length(Paths)] = ';') then
     Delete(Paths, Length(Paths), 1);
 
-  RegWriteExpandStringValue(HKEY_CURRENT_USER, EnvironmentKey, 'Path', Paths);
+  if RegWriteExpandStringValue(HKEY_CURRENT_USER, EnvironmentKey, 'Path', Paths) then
+    NotifyEnvironmentChange;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
