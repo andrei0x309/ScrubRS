@@ -2,6 +2,14 @@
 name = "ScrubRS"
 version = "0.1.0"
 edition = "2024"
+description = "A fast, lightweight Windows file and folder shredder with GUI and CLI modes."
+license = "MIT"
+repository = "https://github.com/andrei0x309/ScrubRS"
+homepage = "https://flashsoft.eu/projects"
+readme = "README.md"
+keywords = ["shredder", "file-shredder", "windows", "egui", "cli"]
+categories = ["command-line-utilities", "filesystem"]
+
 
 [dependencies]
 dirs = "7.0.0"
