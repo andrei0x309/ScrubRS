@@ -50,7 +50,7 @@ fn main() -> ExitCode {
 }
 
 fn run_gui(initial_targets: Vec<PathBuf>) -> eframe::Result {
-    let mut viewport = egui::ViewportBuilder::default().with_inner_size([480.0, 360.0]);
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size([480.0, 430.0]);
     if let Some(icon) = load_window_icon() {
         viewport = viewport.with_icon(icon);
     }
