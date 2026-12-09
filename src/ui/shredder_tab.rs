@@ -1,0 +1,109 @@
+use super::ScrubApp;
+use eframe::egui;
+
+pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+    let item_count: usize = app.targets.lock().map(|q| q.len()).unwrap_or(0);
+    let has_items = item_count > 0;
+
+    ui.horizontal(|ui| {
+        if ui.add_enabled(!busy && !app.show_confirm_modal, egui::Button::new("+ Add Files")).clicked() {
+            if let Some(picked) = rfd::FileDialog::new().pick_files() {
+                for path in picked {
+                    app.enqueue_target(path);
+                }
+            }
+        }
+
+        if ui.add_enabled(!busy && !app.show_confirm_modal, egui::Button::new("+ Add Folder")).clicked() {
+            if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                app.enqueue_target(folder);
+            }
+        }
+
+        if ui.add_enabled(!busy && has_items && !app.show_confirm_modal, egui::Button::new("Clear")).clicked() {
+            if let Ok(mut q) = app.targets.lock() {
+                q.clear();
+            }
+        }
+
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.weak(format!("Mode: {}", app.algorithm.label()));
+        });
+    });
+
+    ui.separator();
+
+    egui::ScrollArea::vertical().max_height(190.0).show(ui, |ui| {
+        if let Ok(queue) = app.targets.lock() {
+            if queue.is_empty() {
+                ui.weak("No files or folders queued.");
+            } else {
+                for path in queue.iter() {
+                    let tag = if path.is_dir() { "[DIR] " } else { "[FILE] " };
+                    ui.label(format!("{tag}{}", path.display()));
+                }
+            }
+        }
+    });
+
+    ui.separator();
+
+    let (progress, status, done) = app
+        .state
+        .lock()
+        .map(|s| (s.progress, s.status.clone(), s.done))
+        .unwrap_or((0.0, String::new(), false));
+
+    if busy || done {
+        ui.add(egui::ProgressBar::new(progress).show_percentage());
+        ui.add_space(4.0);
+    }
+
+    ui.horizontal(|ui| {
+        let can_shred = !busy && has_items && !app.show_confirm_modal;
+        if ui.add_enabled(can_shred, egui::Button::new("Scrub Now")).clicked() {
+            if app.confirm_before_scrub {
+                app.show_confirm_modal = true;
+            } else {
+                app.start_shredding(ctx.clone());
+            }
+        }
+        ui.label(status);
+    });
+
+    if app.show_confirm_modal {
+        egui::Window::new("Confirm Permanent Deletion")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.add_space(4.0);
+                ui.label(format!(
+                    "Permanently scrub {item_count} queued item(s) using {}?",
+                    app.algorithm.label()
+                ));
+                ui.colored_label(
+                    egui::Color32::LIGHT_RED,
+                    "This bypasses the Recycle Bin and cannot be undone.",
+                );
+                ui.add_space(10.0);
+
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(
+                            egui::Button::new("Yes, Scrub Permanently")
+                                .fill(egui::Color32::from_rgb(160, 40, 40)),
+                        )
+                        .clicked()
+                    {
+                        app.show_confirm_modal = false;
+                        app.start_shredding(ctx.clone());
+                    }
+
+                    if ui.button("Cancel").clicked() {
+                        app.show_confirm_modal = false;
+                    }
+                });
+            });
+    }
+}

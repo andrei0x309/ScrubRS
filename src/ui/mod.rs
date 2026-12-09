@@ -1,0 +1,199 @@
+mod options_tab;
+mod shredder_tab;
+mod worker;
+
+use crate::config::{load_config, Algorithm, AppConfig};
+use crate::registry::is_context_menu_installed;
+use crate::updater::{check_for_updates, UpdateStatus, CURRENT_VERSION};
+use crate::win_utils::{capture_window_handle, hide_main_window};
+use eframe::egui;
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tray_icon::TrayIcon;
+
+#[derive(PartialEq, Eq)]
+pub enum ActiveTab {
+    Shredder,
+    Options,
+}
+
+#[derive(Default)]
+pub struct ProgressState {
+    pub progress: f32,
+    pub status: String,
+    pub done: bool,
+}
+
+pub struct ScrubApp {
+    pub tab: ActiveTab,
+    pub targets: Arc<Mutex<VecDeque<PathBuf>>>,
+    pub incoming_ipc: Arc<Mutex<Vec<PathBuf>>>,
+    pub algorithm: Algorithm,
+    pub confirm_before_scrub: bool,
+    pub show_confirm_modal: bool,
+    pub context_menu_enabled: bool,
+    pub options_feedback: String,
+    pub is_shredding: Arc<AtomicBool>,
+    pub cancel_requested: Arc<AtomicBool>,
+    pub exit_requested: Arc<AtomicBool>,
+    pub state: Arc<Mutex<ProgressState>>,
+    pub update_status: Arc<Mutex<UpdateStatus>>,
+    pub _tray: Option<TrayIcon>,
+}
+
+impl ScrubApp {
+    pub fn new(
+        initial_targets: Vec<PathBuf>,
+        incoming_ipc: Arc<Mutex<Vec<PathBuf>>>,
+        is_shredding: Arc<AtomicBool>,
+        cancel_requested: Arc<AtomicBool>,
+        exit_requested: Arc<AtomicBool>,
+        tray: Option<TrayIcon>,
+        ctx: egui::Context,
+    ) -> Self {
+        let saved_cfg: AppConfig = load_config();
+        let status = if initial_targets.is_empty() {
+            "Drag & drop files/folders here or use the buttons above.".to_owned()
+        } else {
+            format!("Loaded {} item(s) ready to scrub.", initial_targets.len())
+        };
+
+        let app = Self {
+            tab: ActiveTab::Shredder,
+            targets: Arc::new(Mutex::new(VecDeque::from(initial_targets))),
+            incoming_ipc,
+            algorithm: saved_cfg.algorithm,
+            confirm_before_scrub: saved_cfg.confirm_before_scrub,
+            show_confirm_modal: false,
+            context_menu_enabled: is_context_menu_installed(),
+            options_feedback: String::new(),
+            is_shredding,
+            cancel_requested,
+            exit_requested,
+            state: Arc::new(Mutex::new(ProgressState {
+                progress: 0.0,
+                status,
+                done: false,
+            })),
+            update_status: Arc::new(Mutex::new(UpdateStatus::Idle)),
+            _tray: tray,
+        };
+        app.start_update_check(ctx);
+        app
+    }
+
+    pub fn start_update_check(&self, ctx: egui::Context) {
+        {
+            let Ok(mut status) = self.update_status.lock() else {
+                return;
+            };
+            if matches!(*status, UpdateStatus::Checking) {
+                return;
+            }
+            *status = UpdateStatus::Checking;
+        }
+
+        let update_status = Arc::clone(&self.update_status);
+        std::thread::spawn(move || {
+            let next = match check_for_updates() {
+                Ok(info) if info.update_available => UpdateStatus::Available(info),
+                Ok(info) => UpdateStatus::UpToDate(info),
+                Err(err) => UpdateStatus::Error(err),
+            };
+            if let Ok(mut guard) = update_status.lock() {
+                *guard = next;
+            }
+            ctx.request_repaint();
+        });
+    }
+
+    pub fn enqueue_target(&self, path: PathBuf) {
+        if let Ok(mut queue) = self.targets.lock() {
+            if !queue.contains(&path) {
+                queue.push_back(path);
+            }
+        }
+    }
+}
+
+impl eframe::App for ScrubApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        capture_window_handle();
+
+        if self.exit_requested.load(Ordering::SeqCst) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+
+        if ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            hide_main_window();
+        }
+
+        let busy = self.is_shredding.load(Ordering::SeqCst);
+
+        if let Ok(mut incoming) = self.incoming_ipc.lock() {
+            for path in incoming.drain(..) {
+                self.enqueue_target(path);
+            }
+        }
+
+        if self.tab == ActiveTab::Shredder && !self.show_confirm_modal {
+            ctx.input(|i| {
+                for dropped in &i.raw.dropped_files {
+                    if let Some(path) = &dropped.path {
+                        if path.is_file() || path.is_dir() {
+                            self.enqueue_target(path.clone());
+                        }
+                    }
+                }
+            });
+        }
+
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading("ScrubRS");
+                ui.weak(format!("v{CURRENT_VERSION}"));
+
+                let available_update = self
+                    .update_status
+                    .lock()
+                    .ok()
+                    .and_then(|s| match &*s {
+                        UpdateStatus::Available(info) => Some(info.clone()),
+                        _ => None,
+                    });
+                if let Some(info) = available_update {
+                    if ui
+                        .small_button(format!("Update v{} available", info.latest_version))
+                        .on_hover_text("Open GitHub releases page")
+                        .clicked()
+                    {
+                        ctx.open_url(egui::OpenUrl::new_tab(info.release_url));
+                    }
+                }
+
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_enabled_ui(!busy && !self.show_confirm_modal, |ui| {
+                        if ui.selectable_label(self.tab == ActiveTab::Options, "Options").clicked() {
+                            self.tab = ActiveTab::Options;
+                            self.options_feedback.clear();
+                        }
+                        if ui.selectable_label(self.tab == ActiveTab::Shredder, "Shredder").clicked() {
+                            self.tab = ActiveTab::Shredder;
+                        }
+                    });
+                });
+            });
+
+            ui.separator();
+
+            match self.tab {
+                ActiveTab::Shredder => shredder_tab::render(self, ui, ctx, busy),
+                ActiveTab::Options => options_tab::render(self, ui, ctx),
+            }
+        });
+    }
+}

@@ -1,0 +1,110 @@
+use super::ScrubApp;
+#[cfg(debug_assertions)]
+use crate::config::Algorithm;
+use crate::shredder::{clear_readonly, collect_dir_contents, obfuscate_name, shred_file};
+use eframe::egui;
+use std::fs;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::thread;
+
+impl ScrubApp {
+    pub fn start_shredding(&mut self, ctx: egui::Context) {
+        let queue_arc = Arc::clone(&self.targets);
+        let algo = self.algorithm;
+        let is_shredding = Arc::clone(&self.is_shredding);
+        let cancel = Arc::clone(&self.cancel_requested);
+        let state = Arc::clone(&self.state);
+
+        cancel.store(false, Ordering::SeqCst);
+        is_shredding.store(true, Ordering::SeqCst);
+        if let Ok(mut s) = state.lock() {
+            s.progress = 0.0;
+            s.done = false;
+            s.status = "Starting scrub...".to_owned();
+        }
+
+        thread::spawn(move || {
+            let mut completed_files = 0usize;
+            let mut all_dirs = Vec::new();
+
+            loop {
+                if cancel.load(Ordering::SeqCst) {
+                    break;
+                }
+
+                let next_item = queue_arc.lock().ok().and_then(|mut q| q.pop_front());
+                let Some(item) = next_item else {
+                    break;
+                };
+
+                if item.is_dir() {
+                    let mut dir_files = Vec::new();
+                    collect_dir_contents(&item, &mut dir_files, &mut all_dirs);
+                    if let Ok(mut q) = queue_arc.lock() {
+                        for f in dir_files.into_iter().rev() {
+                            q.push_front(f);
+                        }
+                    }
+                    continue;
+                }
+
+                if !item.is_file() {
+                    continue;
+                }
+
+                let remaining = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
+                let total_known = completed_files + 1 + remaining;
+
+                if let Ok(mut s) = state.lock() {
+                    s.status = format!(
+                        "Scrubbing ({}/{}): {}",
+                        completed_files + 1,
+                        total_known,
+                        item.file_name().unwrap_or_default().to_string_lossy()
+                    );
+                }
+                ctx.request_repaint();
+
+                if shred_file(&item, algo, &cancel, |file_progress| {
+                    let rem = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
+                    let denom = (completed_files + 1 + rem).max(1) as f32;
+                    if let Ok(mut s) = state.lock() {
+                        s.progress = (completed_files as f32 + file_progress) / denom;
+                    }
+                    ctx.request_repaint();
+                })
+                .is_ok()
+                {
+                    completed_files += 1;
+                }
+            }
+
+            #[cfg(debug_assertions)]
+            let skip_dir_delete = algo == Algorithm::DummyTest;
+            #[cfg(not(debug_assertions))]
+            let skip_dir_delete = false;
+
+            if !cancel.load(Ordering::SeqCst) && !skip_dir_delete {
+                all_dirs.sort_by_key(|b| std::cmp::Reverse(b.components().count()));
+                for dir in all_dirs {
+                    let _ = clear_readonly(&dir);
+                    let target_dir = obfuscate_name(&dir).unwrap_or(dir);
+                    let _ = fs::remove_dir(&target_dir);
+                }
+            }
+
+            if let Ok(mut s) = state.lock() {
+                s.progress = 1.0;
+                s.done = true;
+                s.status = if cancel.load(Ordering::SeqCst) {
+                    "Scrubbing stopped by user.".to_owned()
+                } else {
+                    format!("Finished: processed {completed_files} file(s).")
+                };
+            }
+            is_shredding.store(false, Ordering::SeqCst);
+            ctx.request_repaint();
+        });
+    }
+}

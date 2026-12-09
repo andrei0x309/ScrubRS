@@ -1,0 +1,161 @@
+use crate::config::{load_config, Algorithm};
+use crate::shredder::{clear_readonly, collect_dir_contents, obfuscate_name, shred_file};
+use crate::updater::{check_for_updates, CURRENT_VERSION};
+use std::fs;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::atomic::AtomicBool;
+use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+
+pub fn is_cli_invocation(args: &[String]) -> bool {
+    args.iter().any(|a| a.starts_with('-'))
+}
+
+pub fn run(args: &[String]) -> ExitCode {
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+
+    let mut algo = load_config().algorithm;
+    let mut skip_confirm = false;
+    let mut targets: Vec<PathBuf> = Vec::new();
+
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "-h" | "--help" => {
+                print_help();
+                return ExitCode::SUCCESS;
+            }
+            "-V" | "--version" => {
+                println!("ScrubRS v{CURRENT_VERSION}");
+                return ExitCode::SUCCESS;
+            }
+            "--check-update" => {
+                println!("Checking for updates (current: v{CURRENT_VERSION})...");
+                return match check_for_updates() {
+                    Ok(info) if info.update_available => {
+                        println!(
+                            "New version available: v{} (current: v{})",
+                            info.latest_version, info.current_version
+                        );
+                        println!("Download: {}", info.release_url);
+                        ExitCode::SUCCESS
+                    }
+                    Ok(info) => {
+                        println!("ScrubRS is up to date (v{}).", info.current_version);
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("Failed to check for updates: {e}");
+                        ExitCode::FAILURE
+                    }
+                };
+            }
+            "--cli" => {}
+            "-y" | "--yes" => skip_confirm = true,
+            "-a" | "--algo" => {
+                let Some(val) = iter.next() else {
+                    eprintln!("Error: --algo requires a value (1pass, 2pass, dod3)");
+                    return ExitCode::FAILURE;
+                };
+                algo = match val.to_lowercase().as_str() {
+                    "1" | "1pass" | "zero" => Algorithm::Zero1Pass,
+                    "2" | "2pass" | "random" => Algorithm::RandomZero2Pass,
+                    "3" | "dod" | "dod3" => Algorithm::DoD3Pass,
+                    _ => {
+                        eprintln!("Unknown algorithm '{val}'. Use: 1pass, 2pass, or dod3");
+                        return ExitCode::FAILURE;
+                    }
+                };
+            }
+            flag if flag.starts_with('-') => {
+                eprintln!("Unknown option: {flag}\nRun 'ScrubRS.exe --help' for usage.");
+                return ExitCode::FAILURE;
+            }
+            path_str => targets.push(PathBuf::from(path_str)),
+        }
+    }
+
+    if targets.is_empty() {
+        eprintln!("Error: No files or folders specified.\nRun 'ScrubRS.exe --help' for usage.");
+        return ExitCode::FAILURE;
+    }
+
+    if !skip_confirm {
+        print!(
+            "Permanently scrub {} target(s) using {}? [y/N]: ",
+            targets.len(),
+            algo.label()
+        );
+        let _ = io::stdout().flush();
+
+        let mut input = String::new();
+        if io::stdin().read_line(&mut input).is_err()
+            || !matches!(input.trim().to_lowercase().as_str(), "y" | "yes")
+        {
+            println!("Aborted.");
+            return ExitCode::SUCCESS;
+        }
+    }
+
+    let cancel = AtomicBool::new(false);
+    let mut files = Vec::new();
+    let mut dirs = Vec::new();
+
+    for target in targets {
+        if target.is_dir() {
+            collect_dir_contents(&target, &mut files, &mut dirs);
+        } else if target.is_file() {
+            files.push(target);
+        } else {
+            eprintln!("Skipping missing path: {}", target.display());
+        }
+    }
+
+    let mut failed = 0usize;
+    for file in &files {
+        print!("Scrubbing {}... ", file.display());
+        let _ = io::stdout().flush();
+
+        match shred_file(file, algo, &cancel, |_| {}) {
+            Ok(_) => println!("OK"),
+            Err(e) => {
+                println!("FAILED ({e})");
+                failed += 1;
+            }
+        }
+    }
+
+    dirs.sort_by_key(|b| std::cmp::Reverse(b.components().count()));
+    for dir in dirs {
+        let _ = clear_readonly(&dir);
+        let target_dir = obfuscate_name(&dir).unwrap_or(dir);
+        let _ = fs::remove_dir(&target_dir);
+    }
+
+    if failed > 0 {
+        eprintln!("Completed with {failed} error(s).");
+        ExitCode::FAILURE
+    } else {
+        println!("Done. Scrubbed {} file(s).", files.len());
+        ExitCode::SUCCESS
+    }
+}
+
+fn print_help() {
+    println!(
+        "\nScrubRS - Secure File & Folder Shredder\n\n\
+        USAGE:\n  \
+          ScrubRS.exe                       Launch GUI\n  \
+          ScrubRS.exe --cli [OPTIONS] <PATHS>...\n\n\
+        OPTIONS:\n  \
+          --cli                 Run in command-line mode (no GUI)\n  \
+          -a, --algo <ALGO>     Overwrite mode: 1pass, 2pass, dod3 (default: saved config)\n  \
+          -y, --yes             Skip confirmation prompt\n  \
+          --check-update        Check GitHub for a newer version\n  \
+          -V, --version         Print version information\n  \
+          -h, --help            Show this help message"
+    );
+}

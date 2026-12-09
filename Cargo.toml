@@ -1,0 +1,20 @@
+[package]
+name = "ScrubRS"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+dirs = "7.0.0"
+eframe = "0.32.3"
+getrandom = "0.4.4"
+image = { version = "0.25.10", default-features = false, features = ["ico"] }
+rfd = "0.17.2"
+tray-icon = "0.28.0"
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_UI_WindowsAndMessaging", "Win32_System_Console"] }
+winreg = "0.56.0"
+
+[build-dependencies]
+winres = "0.1.12"
+
+[workspace]
+members = [".", "xtask"]
