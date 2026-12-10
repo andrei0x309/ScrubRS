@@ -44,12 +44,20 @@ fn run_release(dry_run: bool) -> Result<(), String> {
         return Err(format!("Binary not found at {}", raw_exe.display()));
     }
 
+    // 3. Bundle portable ZIP archive
+    let portable_zip = format!("target/installer/ScrubRS-{tag}-windows-x64-portable.zip");
+    create_portable_zip(&portable_zip)?;
+
     if dry_run {
-        println!("\n[Dry Run] Build & installer succeeded for {tag}. Skipping GitHub upload.");
+        println!(
+            "\n[Dry Run] Build, installer, and portable zip succeeded for {tag}:\n  - {}\n  - {}\nSkipping GitHub upload.",
+            setup_exe.display(),
+            portable_zip
+        );
         return Ok(());
     }
 
-    // 3. Create GitHub Release and attach both installer and portable exe
+    // 4. Create GitHub Release and attach both installer and portable zip
     println!("==> Creating GitHub release {tag} via gh...");
     run_cmd(
         "gh",
@@ -58,7 +66,7 @@ fn run_release(dry_run: bool) -> Result<(), String> {
             "create",
             &tag,
             "target/installer/ScrubRS-Setup.exe",
-            "target/release/ScrubRS.exe",
+            &portable_zip,
             "--title",
             &format!("ScrubRS {tag}"),
             "--generate-notes",
@@ -66,6 +74,37 @@ fn run_release(dry_run: bool) -> Result<(), String> {
     )?;
 
     println!("\nDone! Published release {tag}.");
+    Ok(())
+}
+
+fn create_portable_zip(dest_zip: &str) -> Result<(), String> {
+    println!("==> Packaging portable archive: {dest_zip}");
+    let dest_path = Path::new(dest_zip);
+    if dest_path.exists() {
+        fs::remove_file(dest_path)
+            .map_err(|e| format!("Failed to remove existing portable zip: {e}"))?;
+    }
+
+    // Include ScrubRS.exe plus README.md and LICENSE if present
+    let mut items = vec!["'target\\release\\ScrubRS.exe'"];
+    if Path::new("README.md").exists() {
+        items.push("'README.md'");
+    }
+    if Path::new("LICENSE").exists() {
+        items.push("'LICENSE'");
+    }
+
+    let ps_cmd = format!(
+        "Compress-Archive -Path {} -DestinationPath '{}' -Force",
+        items.join(", "),
+        dest_zip.replace('/', "\\")
+    );
+
+    run_cmd("powershell", &["-NoProfile", "-Command", &ps_cmd])?;
+
+    if !dest_path.exists() {
+        return Err(format!("Portable zip was not created at {dest_zip}"));
+    }
     Ok(())
 }
 
@@ -83,13 +122,10 @@ fn run_cmd(program: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn find_iscc() -> Result<String, String> {
-    // Check PATH first
-    if Command::new("iscc").arg("/?").output().is_ok() {
-        return Ok("iscc".to_owned());
-    }
-
-    // Fallback to standard Inno Setup 6 install paths
+    // Prefer Inno Setup 7, then fall back to Inno Setup 6, then PATH
     let candidates = [
+        r"C:\Program Files\Inno Setup 7\ISCC.exe",
+        r"C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
         r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
         r"C:\Program Files\Inno Setup 6\ISCC.exe",
     ];
@@ -99,7 +135,11 @@ fn find_iscc() -> Result<String, String> {
         }
     }
 
-    Err("Inno Setup compiler (ISCC.exe) not found in PATH or Program Files.".to_owned())
+    if Command::new("iscc").arg("/?").output().is_ok() {
+        return Ok("iscc".to_owned());
+    }
+
+    Err("Inno Setup compiler (ISCC.exe) not found in Program Files or PATH.".to_owned())
 }
 
 fn extract_version(toml: &str) -> Option<String> {
@@ -113,7 +153,12 @@ fn extract_version(toml: &str) -> Option<String> {
         if in_package {
             if let Some(rest) = trimmed.strip_prefix("version") {
                 if let Some(val) = rest.trim_start().strip_prefix('=') {
-                    return val.trim().strip_prefix('"')?.split('"').next().map(str::to_owned);
+                    return val
+                        .trim()
+                        .strip_prefix('"')?
+                        .split('"')
+                        .next()
+                        .map(str::to_owned);
                 }
             }
         }
