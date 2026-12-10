@@ -9,12 +9,13 @@ SetupIconFile=assets\icon.ico
 UninstallDisplayIcon={app}\ScrubRS.exe
 OutputDir=target\installer
 OutputBaseFilename=ScrubRS-Setup
-Compression=lzma2
-SolidCompression=yes
+Compression=zip
+SolidCompression=no
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
+
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional options:"
