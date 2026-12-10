@@ -21,12 +21,10 @@ ScrubRS securely overwrites file contents, obfuscates file/directory names, and 
 
 ## Installation
 
-### Windows Installer (Recommended)
-1. Download `ScrubRS-Setup.exe` from the [Releases page](https://github.com/andrei0x309/ScrubRS/releases).
-2. Run the setup wizard. During installation, you can optionally:
-   - Create a desktop shortcut
-   - Add **Scrub with ScrubRS** to the Windows Explorer right-click menu
-   - Add `ScrubRS` to your user `PATH` so it can be invoked from any terminal
+### Installer & Portable ZIP
+1. Grab `ScrubRS-Setup.exe` or `ScrubRS-vX.Y.Z-windows-x64-portable.zip` on [Releases](https://github.com/andrei0x309/ScrubRS/releases).
+2. **Setup Wizard:** Run `ScrubRS-Setup.exe` to add shortcuts, right-click menu support, or user `PATH`.
+3. **Portable Archive:** Extract the `.zip` anywhere and launch `ScrubRS.exe` without installing.
 
 ### Build from Source
 **Prerequisites:**
@@ -82,15 +80,8 @@ ScrubRS.exe -a dod3 -y .\sensitive_folder
 
 > **Warning:** ScrubRS permanently erases data and bypasses the Recycle Bin. Deleted files and folders cannot be recovered.
 
-## Building the Installer
+## Release & Packaging
 
-1. Install [Inno Setup 6](https://jrsoftware.org).
-2. Build the release binary:
-   ```powershell
-   cargo build --release
-   ```
-3. Compile `installer.iss` via the Inno Setup Compiler or command line:
-   ```powershell
-   iscc installer.iss
-   ```
-   The output installer will be created at `target\installer\ScrubRS-Setup.exe`.
+1. Install [Inno Setup 7](https://jrsoftware.org) and the [GitHub CLI](https://github.com).
+2. Run `cargo release --dry-run` to build `ScrubRS.exe`, `ScrubRS-Setup.exe`, and the portable archive locally.
+3. Run `cargo release` to publish the tagged release on GitHub.
