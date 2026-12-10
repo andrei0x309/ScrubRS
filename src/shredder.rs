@@ -1,12 +1,17 @@
 use crate::config::Algorithm;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Seek, SeekFrom, Write};
+#[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(debug_assertions)]
 use std::thread;
 #[cfg(debug_assertions)]
 use std::time::Duration;
+
+#[cfg(windows)]
+const FILE_FLAG_WRITE_THROUGH: u32 = 0x8000_0000;
 
 enum PassPattern {
     Fixed(u8),
@@ -75,8 +80,13 @@ where
         Algorithm::DummyTest => unreachable!(),
     };
 
-    let mut file = OpenOptions::new().write(true).open(path)?;
-    let mut buffer = vec![0u8; 65_536];
+    let mut open_opts = OpenOptions::new();
+    open_opts.write(true);
+    #[cfg(windows)]
+    open_opts.custom_flags(FILE_FLAG_WRITE_THROUGH);
+
+    let mut file = open_opts.open(path)?;
+    let mut buffer = vec![0u8; 262_144]; // 256 KB buffer for optimal write-through throughput
 
     for (pass_idx, pattern) in patterns.iter().enumerate() {
         file.seek(SeekFrom::Start(0))?;
@@ -101,11 +111,14 @@ where
             written_total += chunk_size as u64;
 
             if len > 0 {
-                let pass_fraction = written_total as f32 / len as f32;
-                on_progress((pass_idx as f32 + pass_fraction) / total_passes);
+                // Scale writing from 0% to 90% of the current pass, leaving 10% for sync_all()
+                let write_fraction = (written_total as f32 / len as f32) * 0.90;
+                on_progress((pass_idx as f32 + write_fraction) / total_passes);
             }
         }
+
         file.sync_all()?;
+        on_progress((pass_idx as f32 + 1.0) / total_passes);
     }
 
     drop(file);
