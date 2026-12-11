@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8E4A7D21-9C3B-4F12-B8A1-5D6E2C9F0A11}
 AppName=ScrubRS
-AppVersion=0.1.0
+AppVersion=0.2.0
 AppPublisher=ScrubRS
 DefaultDirName={autopf}\ScrubRS
 DefaultGroupName=ScrubRS
@@ -15,7 +15,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=force
-
+AppPublisher=andrei0x309
+AppPublisherURL=https://github.com/andrei0x309/ScrubRS
+AppSupportURL=https://github.com/andrei0x309/ScrubRS/issues
+AppUpdatesURL=https://github.com/andrei0x309/ScrubRS/releases
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional options:"
