@@ -115,14 +115,39 @@ pub fn run(args: &[String]) -> ExitCode {
     }
 
     let mut failed = 0usize;
-    for file in &files {
-        print!("Scrubbing {}... ", file.display());
+    let total_files = files.len();
+
+    for (idx, file) in files.iter().enumerate() {
+        let name = file.display();
+        print!("\x1b[2K\r[{}/{}] Scrubbing {name}... 0%", idx + 1, total_files);
         let _ = io::stdout().flush();
 
-        match shred_file(file, algo, &cancel, |_| {}) {
-            Ok(_) => println!("OK"),
+        let res = shred_file(file, algo, &cancel, |p| {
+            let pct = (p.fraction * 100.0).round() as u32;
+            let metrics = if p.flushing {
+                format!("{pct}% • flushing...")
+            } else if p.speed_mbps > 0.1 {
+                format!("{pct}% • {:.1} MB/s", p.speed_mbps)
+            } else {
+                format!("{pct}%")
+            };
+
+            print!(
+                "\x1b[2K\r[{}/{}] Scrubbing {name}... {metrics}",
+                idx + 1,
+                total_files
+            );
+            let _ = io::stdout().flush();
+        });
+
+        match res {
+            Ok(_) => println!("\x1b[2K\r[{}/{}] Scrubbed {name} - OK", idx + 1, total_files),
             Err(e) => {
-                println!("FAILED ({e})");
+                println!(
+                    "\x1b[2K\r[{}/{}] Failed {name} ({e})",
+                    idx + 1,
+                    total_files
+                );
                 failed += 1;
             }
         }

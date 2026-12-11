@@ -53,24 +53,44 @@ impl ScrubApp {
                     continue;
                 }
 
+                let file_name = item
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
                 let remaining = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
                 let total_known = completed_files + 1 + remaining;
 
                 if let Ok(mut s) = state.lock() {
                     s.status = format!(
-                        "Scrubbing ({}/{}): {}",
+                        "Scrubbing ({}/{}) [0%]: {file_name}",
                         completed_files + 1,
                         total_known,
-                        item.file_name().unwrap_or_default().to_string_lossy()
                     );
                 }
                 ctx.request_repaint();
 
-                if shred_file(&item, algo, &cancel, |file_progress| {
+                if shred_file(&item, algo, &cancel, |p| {
                     let rem = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
-                    let denom = (completed_files + 1 + rem).max(1) as f32;
+                    let total = completed_files + 1 + rem;
+                    let denom = total.max(1) as f32;
+                    let pct = (p.fraction * 100.0).round() as u32;
+
+                    let metrics = if p.flushing {
+                        format!("{pct}% • flushing...")
+                    } else if p.speed_mbps > 0.1 {
+                        format!("{pct}% • {:.1} MB/s", p.speed_mbps)
+                    } else {
+                        format!("{pct}%")
+                    };
+
                     if let Ok(mut s) = state.lock() {
-                        s.progress = (completed_files as f32 + file_progress) / denom;
+                        s.progress = (completed_files as f32 + p.fraction) / denom;
+                        s.status = format!(
+                            "Scrubbing ({}/{}) [{metrics}]: {file_name}",
+                            completed_files + 1,
+                            total,
+                        );
                     }
                     ctx.request_repaint();
                 })

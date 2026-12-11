@@ -9,9 +9,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 #[cfg(debug_assertions)]
 use std::time::Duration;
+use std::time::Instant;
 
 #[cfg(windows)]
 const FILE_FLAG_WRITE_THROUGH: u32 = 0x8000_0000;
+
+#[derive(Debug, Clone, Copy)]
+pub struct ShredProgress {
+    pub fraction: f32,
+    pub speed_mbps: f64,
+    pub flushing: bool,
+}
+
 
 enum PassPattern {
     Fixed(u8),
@@ -49,7 +58,7 @@ pub fn shred_file<F>(
     mut on_progress: F,
 ) -> io::Result<()>
 where
-    F: FnMut(f32),
+    F: FnMut(ShredProgress),
 {
     #[cfg(debug_assertions)]
     if algo == Algorithm::DummyTest {
@@ -58,7 +67,11 @@ where
                 return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
             }
             thread::sleep(Duration::from_millis(1000));
-            on_progress(step as f32 / 50.0);
+            on_progress(ShredProgress {
+                fraction: step as f32 / 50.0,
+                speed_mbps: 0.0,
+                flushing: false,
+            });
         }
         return Ok(());
     }
@@ -86,18 +99,20 @@ where
     open_opts.custom_flags(FILE_FLAG_WRITE_THROUGH);
 
     let mut file = open_opts.open(path)?;
-    let mut buffer = vec![0u8; 262_144]; // 256 KB buffer for optimal write-through throughput
+    let mut buffer = vec![0u8; 262_144];
+    let start_time = Instant::now();
+    let mut cumulative_bytes: u64 = 0;
 
     for (pass_idx, pattern) in patterns.iter().enumerate() {
         file.seek(SeekFrom::Start(0))?;
-        let mut written_total: u64 = 0;
+        let mut written_in_pass: u64 = 0;
 
-        while written_total < len {
+        while written_in_pass < len {
             if cancel.load(Ordering::SeqCst) {
                 return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
             }
 
-            let chunk_size = ((len - written_total) as usize).min(buffer.len());
+            let chunk_size = ((len - written_in_pass) as usize).min(buffer.len());
             let slice = &mut buffer[..chunk_size];
 
             match pattern {
@@ -108,24 +123,52 @@ where
             }
 
             file.write_all(slice)?;
-            written_total += chunk_size as u64;
+            written_in_pass += chunk_size as u64;
+            cumulative_bytes += chunk_size as u64;
 
             if len > 0 {
-                // Scale writing from 0% to 90% of the current pass, leaving 10% for sync_all()
-                let write_fraction = (written_total as f32 / len as f32) * 0.90;
-                on_progress((pass_idx as f32 + write_fraction) / total_passes);
+                let elapsed = start_time.elapsed().as_secs_f64();
+                let speed_mbps = if elapsed > 0.05 {
+                    (cumulative_bytes as f64 / 1_048_576.0) / elapsed
+                } else {
+                    0.0
+                };
+                let write_fraction = (written_in_pass as f32 / len as f32) * 0.90;
+                on_progress(ShredProgress {
+                    fraction: (pass_idx as f32 + write_fraction) / total_passes,
+                    speed_mbps,
+                    flushing: false,
+                });
             }
         }
 
+        // Notify UI right before sync_all() blocks for disk flush
+        let elapsed = start_time.elapsed().as_secs_f64().max(0.001);
+        let speed_mbps = (cumulative_bytes as f64 / 1_048_576.0) / elapsed;
+        on_progress(ShredProgress {
+            fraction: (pass_idx as f32 + 0.90) / total_passes,
+            speed_mbps,
+            flushing: true,
+        });
+
         file.sync_all()?;
-        on_progress((pass_idx as f32 + 1.0) / total_passes);
+
+        on_progress(ShredProgress {
+            fraction: (pass_idx as f32 + 1.0) / total_passes,
+            speed_mbps,
+            flushing: false,
+        });
     }
 
     drop(file);
 
     let final_path = obfuscate_name(path).unwrap_or_else(|_| path.to_path_buf());
     fs::remove_file(final_path)?;
-    on_progress(1.0);
+    on_progress(ShredProgress {
+        fraction: 1.0,
+        speed_mbps: 0.0,
+        flushing: false,
+    });
     Ok(())
 }
 
