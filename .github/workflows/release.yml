@@ -1,0 +1,55 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run tests
+        run: cargo test --package ScrubRS
+
+      - name: Build release binary
+        run: cargo build --release --package ScrubRS
+
+      - name: Install Inno Setup 7
+        run: |
+          winget install --id JRSoftware.InnoSetup --exact --silent --accept-package-agreements --accept-source-agreements
+          echo "C:\Program Files (x86)\Inno Setup 7" >> $env:GITHUB_PATH
+          echo "C:\Program Files\Inno Setup 7" >> $env:GITHUB_PATH
+
+      - name: Compile Inno Setup installer
+        run: iscc installer.iss
+
+      - name: Create portable ZIP archive
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag.StartsWith("v")) { $tag = "v0.2.0" }
+          $zipPath = "target\installer\ScrubRS-$tag-windows-x64-portable.zip"
+          Compress-Archive -Path "target\release\ScrubRS.exe", "README.md", "LICENSE" -DestinationPath $zipPath -Force
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            target/installer/ScrubRS-Setup.exe
+            target/installer/ScrubRS-*-windows-x64-portable.zip
