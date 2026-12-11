@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/logo.webp" alt="ScrubRS Logo" width="120" />
+  <img src="assets/icon-128.webp" alt="ScrubRS Logo" width="120" />
   <h1>ScrubRS</h1>
   <p>A fast, lightweight Windows file and folder shredder built in Rust with <code>egui</code>.</p>
 </div>
