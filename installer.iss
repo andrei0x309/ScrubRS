@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8E4A7D21-9C3B-4F12-B8A1-5D6E2C9F0A11}
 AppName=ScrubRS
-AppVersion=0.2.0
+AppVersion=0.2.1
 AppPublisher=andrei0x309
 AppPublisherURL=https://github.com/andrei0x309/ScrubRS
 AppSupportURL=https://github.com/andrei0x309/ScrubRS/issues

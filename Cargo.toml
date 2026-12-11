@@ -1,6 +1,6 @@
 [package]
 name = "ScrubRS"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "A fast, lightweight Windows file and folder shredder with GUI and CLI modes."
 license = "MIT"
