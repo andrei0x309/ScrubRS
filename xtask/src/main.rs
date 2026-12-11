@@ -1,5 +1,7 @@
 mod git;
 mod package;
+mod pad;
+mod pad_template;
 mod version;
 
 use std::env;
@@ -8,14 +10,34 @@ use version::BumpKind;
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
-    if args.first().map(|s| s.as_str()) != Some("release") {
-        print_usage();
+    match args.first().map(|s| s.as_str()) {
+        Some("release") => run_release_cli(&args[1..]),
+        Some("pad") => run_pad_cli(),
+        _ => {
+            print_usage();
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn print_usage() {
+    eprintln!("Usage:");
+    eprintln!("  cargo release [--bump <patch|minor|major>] [--dry-run]");
+    eprintln!("  cargo pad [--email <email>] [--out <path>]");
+}
+
+fn run_pad_cli() -> ExitCode {
+    if let Err(err) = pad::generate_pad_xml() {
+        eprintln!("\nError: {err}");
         return ExitCode::FAILURE;
     }
+    ExitCode::SUCCESS
+}
 
+fn run_release_cli(args: &[String]) -> ExitCode {
     let mut dry_run = false;
     let mut bump: Option<BumpKind> = None;
-    let mut idx = 1;
+    let mut idx = 0;
 
     while idx < args.len() {
         match args[idx].as_str() {
@@ -54,10 +76,6 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
-}
-
-fn print_usage() {
-    eprintln!("Usage: cargo release [--bump <patch|minor|major>] [--dry-run]");
 }
 
 fn run_release(dry_run: bool, bump: Option<BumpKind>) -> Result<(), String> {

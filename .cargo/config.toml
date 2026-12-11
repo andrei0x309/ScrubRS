@@ -1,2 +1,3 @@
 [alias]
 release = "run --package xtask -- release"
+pad = "run --package xtask -- pad"
