@@ -25,56 +25,117 @@ fn run_release(dry_run: bool) -> Result<(), String> {
         .ok_or_else(|| "Could not find [package] version in Cargo.toml".to_owned())?;
     let tag = format!("v{version}");
 
-    println!("==> Preparing release {tag}");
-
-    // 1. Build release executable
-    run_cmd("cargo", &["build", "--release", "--package", "ScrubRS"])?;
-
-    // 2. Compile Inno Setup installer
-    let iscc = find_iscc()?;
-    run_cmd(&iscc, &["installer.iss"])?;
-
-    let setup_exe = Path::new("target/installer/ScrubRS-Setup.exe");
-    let raw_exe = Path::new("target/release/ScrubRS.exe");
-
-    if !setup_exe.exists() {
-        return Err(format!("Installer not found at {}", setup_exe.display()));
-    }
-    if !raw_exe.exists() {
-        return Err(format!("Binary not found at {}", raw_exe.display()));
-    }
-
-    // 3. Bundle portable ZIP archive
-    let portable_zip = format!("target/installer/ScrubRS-{tag}-windows-x64-portable.zip");
-    create_portable_zip(&portable_zip)?;
+    // Always keep AppVersion in installer.iss synced with Cargo.toml
+    sync_installer_version(&version)?;
 
     if dry_run {
+        println!("==> [Dry Run] Building local release artifacts for {tag}...");
+        run_cmd("cargo", &["build", "--release", "--package", "ScrubRS"])?;
+
+        let iscc = find_iscc()?;
+        run_cmd(&iscc, &["installer.iss"])?;
+
+        let setup_exe = Path::new("target/installer/ScrubRS-Setup.exe");
+        let raw_exe = Path::new("target/release/ScrubRS.exe");
+
+        if !setup_exe.exists() {
+            return Err(format!("Installer not found at {}", setup_exe.display()));
+        }
+        if !raw_exe.exists() {
+            return Err(format!("Binary not found at {}", raw_exe.display()));
+        }
+
+        let portable_zip = format!("target/installer/ScrubRS-{tag}-windows-x64-portable.zip");
+        create_portable_zip(&portable_zip)?;
+
         println!(
-            "\n[Dry Run] Build, installer, and portable zip succeeded for {tag}:\n  - {}\n  - {}\nSkipping GitHub upload.",
+            "\n[Dry Run] Local build & packaging succeeded for {tag}:\n  - {}\n  - {}",
             setup_exe.display(),
             portable_zip
         );
         return Ok(());
     }
 
-    // 4. Create GitHub Release and attach both installer and portable zip
-    println!("==> Creating GitHub release {tag} via gh...");
-    run_cmd(
-        "gh",
-        &[
-            "release",
-            "create",
-            &tag,
-            "target/installer/ScrubRS-Setup.exe",
-            &portable_zip,
-            "--title",
-            &format!("ScrubRS {tag}"),
-            "--generate-notes",
-        ],
-    )?;
+    println!("==> Preparing GitHub Actions release for {tag}");
 
-    println!("\nDone! Published release {tag}.");
+    // Ensure working tree is clean so we don't tag uncommitted code
+    ensure_clean_git_tree()?;
+
+    // Verify tag doesn't already exist locally
+    if git_tag_exists(&tag)? {
+        return Err(format!(
+            "Git tag '{tag}' already exists. Bump 'version' in Cargo.toml first."
+        ));
+    }
+
+    // Create annotated tag and push branch + tag to trigger .github/workflows/release.yml
+    run_cmd("git", &["tag", "-a", &tag, "-m", &format!("Release {tag}")])?;
+    run_cmd("git", &["push", "origin", "HEAD", "--tags"])?;
+
+    println!("\nDone! Pushed tag {tag}. GitHub Actions will build and publish the release shortly:");
+    println!("  https://github.com");
     Ok(())
+}
+
+fn sync_installer_version(version: &str) -> Result<(), String> {
+    let iss_path = Path::new("installer.iss");
+    let content = fs::read_to_string(iss_path)
+        .map_err(|e| format!("Failed to read installer.iss: {e}"))?;
+
+    let mut updated = false;
+    let new_lines: Vec<String> = content
+        .lines()
+        .map(|line| {
+            if line.trim_start().starts_with("AppVersion=") {
+                let target = format!("AppVersion={version}");
+                if line.trim() != target {
+                    updated = true;
+                }
+                target
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect();
+
+    if updated {
+        let mut out = new_lines.join("\r\n");
+        out.push_str("\r\n");
+        fs::write(iss_path, out)
+            .map_err(|e| format!("Failed to update AppVersion in installer.iss: {e}"))?;
+        println!("==> Synced installer.iss AppVersion={version}");
+    }
+    Ok(())
+}
+
+fn ensure_clean_git_tree() -> Result<(), String> {
+    let output = Command::new("git")
+        .args(["status", "--porcelain"])
+        .output()
+        .map_err(|e| format!("Failed to run 'git status': {e}"))?;
+
+    if !output.status.success() {
+        return Err("'git status' failed. Are you inside a git repository?".to_owned());
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    if !stdout.trim().is_empty() {
+        return Err(format!(
+            "Uncommitted changes detected:\n{}\nCommit your changes (including Cargo.toml & installer.iss) before running 'cargo release'.",
+            stdout.trim()
+        ));
+    }
+    Ok(())
+}
+
+fn git_tag_exists(tag: &str) -> Result<bool, String> {
+    let output = Command::new("git")
+        .args(["tag", "--list", tag])
+        .output()
+        .map_err(|e| format!("Failed to check existing git tags: {e}"))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Ok(stdout.lines().any(|line| line.trim() == tag))
 }
 
 fn create_portable_zip(dest_zip: &str) -> Result<(), String> {
@@ -85,7 +146,6 @@ fn create_portable_zip(dest_zip: &str) -> Result<(), String> {
             .map_err(|e| format!("Failed to remove existing portable zip: {e}"))?;
     }
 
-    // Include ScrubRS.exe plus README.md and LICENSE if present
     let mut items = vec!["'target\\release\\ScrubRS.exe'"];
     if Path::new("README.md").exists() {
         items.push("'README.md'");
@@ -122,7 +182,6 @@ fn run_cmd(program: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn find_iscc() -> Result<String, String> {
-    // Prefer Inno Setup 7, then fall back to Inno Setup 6, then PATH
     let candidates = [
         r"C:\Program Files\Inno Setup 7\ISCC.exe",
         r"C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
