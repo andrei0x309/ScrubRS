@@ -9,13 +9,16 @@ use std::ptr::{null, null_mut};
 use std::sync::{Mutex, OnceLock};
 use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, GetLogicalDrives, OPEN_EXISTING,
+    CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDriveTypeW, GetLogicalDrives, OPEN_EXISTING,
 };
 use windows_sys::Win32::System::IO::DeviceIoControl;
 use windows_sys::Win32::System::Ioctl::{
-    DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
-    STORAGE_PROPERTY_QUERY, StorageDeviceSeekPenaltyProperty,
+    DEVICE_SEEK_PENALTY_DESCRIPTOR, DEVICE_TRIM_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY,
+    PropertyStandardQuery, STORAGE_PROPERTY_QUERY, StorageDeviceSeekPenaltyProperty,
+    StorageDeviceTrimProperty,
 };
+
+const DRIVE_REMOVABLE: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectedDrive {
@@ -133,15 +136,15 @@ pub fn finalize_ntfs_erase(file: &mut File, original_len: u64, is_ssd: bool) -> 
 
 fn query_seek_penalty(drive_letter: char) -> DriveKind {
     let volume_path = format!(r"\\.\{drive_letter}:");
-    let wide_path: Vec<u16> = volume_path
+    let wide_volume: Vec<u16> = volume_path
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
 
     unsafe {
         let handle = CreateFileW(
-            wide_path.as_ptr(),
-            0, // Query-only access; does not require administrator privileges
+            wide_volume.as_ptr(),
+            0, // Query-only access; no admin required
             FILE_SHARE_READ | FILE_SHARE_WRITE,
             null(),
             OPEN_EXISTING,
@@ -149,45 +152,81 @@ fn query_seek_penalty(drive_letter: char) -> DriveKind {
             null_mut(),
         );
 
-        if handle == INVALID_HANDLE_VALUE || handle.is_null() {
-            return DriveKind::Unknown;
-        }
+        let mut primary_kind = DriveKind::Unknown;
 
-        let query = STORAGE_PROPERTY_QUERY {
-            PropertyId: StorageDeviceSeekPenaltyProperty,
-            QueryType: PropertyStandardQuery,
-            AdditionalParameters: [0],
-        };
+        if handle != INVALID_HANDLE_VALUE && !handle.is_null() {
+            // 1. Primary check: StorageDeviceSeekPenaltyProperty
+            let seek_query = STORAGE_PROPERTY_QUERY {
+                PropertyId: StorageDeviceSeekPenaltyProperty,
+                QueryType: PropertyStandardQuery,
+                AdditionalParameters: [0],
+            };
+            let mut seek_desc: DEVICE_SEEK_PENALTY_DESCRIPTOR = std::mem::zeroed();
+            let mut bytes_returned: u32 = 0;
 
-        let mut descriptor: DEVICE_SEEK_PENALTY_DESCRIPTOR = std::mem::zeroed();
-        let mut bytes_returned: u32 = 0;
+            let seek_ok = DeviceIoControl(
+                handle,
+                IOCTL_STORAGE_QUERY_PROPERTY,
+                (&raw const seek_query).cast::<c_void>(),
+                std::mem::size_of::<STORAGE_PROPERTY_QUERY>() as u32,
+                (&raw mut seek_desc).cast::<c_void>(),
+                std::mem::size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>() as u32,
+                &raw mut bytes_returned,
+                null_mut(),
+            );
 
-        let ok = DeviceIoControl(
-            handle,
-            IOCTL_STORAGE_QUERY_PROPERTY,
-            (&raw const query).cast::<c_void>(),
-            std::mem::size_of::<STORAGE_PROPERTY_QUERY>() as u32,
-            (&raw mut descriptor).cast::<c_void>(),
-            std::mem::size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>() as u32,
-            &raw mut bytes_returned,
-            null_mut(),
-        );
-
-        CloseHandle(handle);
-
-        if ok != 0 {
-            if descriptor.IncursSeekPenalty == 0 {
-                DriveKind::Ssd
-            } else {
-                DriveKind::Hdd
+            if seek_ok != 0 {
+                if seek_desc.IncursSeekPenalty == 0 {
+                    CloseHandle(handle);
+                    return DriveKind::Ssd;
+                }
+                primary_kind = DriveKind::Hdd;
             }
-        } else {
-            DriveKind::Unknown
+
+            // 2. Fallback 1: StorageDeviceTrimProperty (catches USB-NVMe bridges & RAID arrays)
+            let trim_query = STORAGE_PROPERTY_QUERY {
+                PropertyId: StorageDeviceTrimProperty,
+                QueryType: PropertyStandardQuery,
+                AdditionalParameters: [0],
+            };
+            let mut trim_desc: DEVICE_TRIM_DESCRIPTOR = std::mem::zeroed();
+            let mut trim_bytes: u32 = 0;
+
+            let trim_ok = DeviceIoControl(
+                handle,
+                IOCTL_STORAGE_QUERY_PROPERTY,
+                (&raw const trim_query).cast::<c_void>(),
+                std::mem::size_of::<STORAGE_PROPERTY_QUERY>() as u32,
+                (&raw mut trim_desc).cast::<c_void>(),
+                std::mem::size_of::<DEVICE_TRIM_DESCRIPTOR>() as u32,
+                &raw mut trim_bytes,
+                null_mut(),
+            );
+
+            CloseHandle(handle);
+
+            if trim_ok != 0 && trim_desc.TrimEnabled != 0 {
+                return DriveKind::Ssd;
+            }
         }
+
+        // 3. Fallback 2: Removable flash media (USB thumb drives / SD cards)
+        let root_path = format!(r"{drive_letter}:\");
+        let wide_root: Vec<u16> = root_path.encode_utf16().chain(std::iter::once(0)).collect();
+
+        if GetDriveTypeW(wide_root.as_ptr()) == DRIVE_REMOVABLE {
+            return DriveKind::Ssd;
+        }
+
+        primary_kind
     }
 }
 
 pub fn detect_all_drives() -> Vec<DetectedDrive> {
+    if let Ok(mut cache) = drive_cache().lock() {
+        cache.clear();
+    }
+
     let mask = unsafe { GetLogicalDrives() };
     let mut drives = Vec::new();
 

@@ -18,7 +18,10 @@ ScrubRS securely overwrites file contents, obfuscates file/directory names, and 
 - **Dual GUI & CLI Modes:** Run interactively via the desktop UI or execute headless batch scrubs directly from PowerShell or Command Prompt.
 - **Windows Explorer Context Menu:** Toggleable **"Scrub with ScrubRS"** right-click entry for files and folders (stored per-user in `HKCU`).
 - **System Tray & Single-Instance IPC:** Minimizes to the system tray when closed and routes new targets from Explorer to the active instance over localhost (`127.0.0.1:49152`).
-- **Automatic SSD Detection & Wear Optimization:** Automatically detects NVMe/SATA SSDs via Windows storage IOCTLs (`StorageDeviceSeekPenaltyProperty`) and switches multi-pass overwrites (`2-Pass` / `DoD 3-Pass`) to a wear-safe **1-Pass (Zeros) + NTFS TRIM** erase (configurable in **Options** or via `--no-ssd-opt` in CLI).
+- **Automatic SSD Detection & Wear Optimization:**
+  - Automatically queries Windows storage properties (`StorageDeviceSeekPenaltyProperty`) to identify `[SSD]` and `[HDD]` drives asynchronously.
+  - Converts multi-pass algorithms (`2-Pass` / `DoD 3-Pass`) to a wear-safe **1-Pass (Zeros) + NTFS TRIM** erase on SSDs (toggleable in **Options** or via `--no-ssd-opt` in CLI).
+- **NTFS Small-File (`$MFT`) Sanitization:** Expands resident files (`< 4 KB`) to force non-resident cluster allocation and zeroing, then truncates before unlinking so NTFS releases clusters immediately.
 
 ## Installation
 

@@ -112,7 +112,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
                     None => {
                         ui.weak("Scanning...");
                     }
-                    Some(drives) => {
+                    Some(ref drives) => {
                         let known_drives: Vec<_> = drives
                             .into_iter()
                             .filter(|d| d.kind != DriveKind::Unknown)
@@ -138,8 +138,10 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
                     }
                 }
 
+                let is_scanning = snapshot.is_none();
+
                 if ui
-                    .small_button("↻")
+                    .add_enabled(!is_scanning, egui::Button::new("↻").small())
                     .on_hover_text("Re-scan connected drives")
                     .clicked()
                 {
@@ -153,6 +155,23 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
         });
 
     if app.show_confirm_modal {
+        let ssd_item_count: usize = app
+            .targets
+            .lock()
+            .map(|q| {
+                q.iter()
+                    .filter(|p| detect_drive_kind(p) == DriveKind::Ssd)
+                    .count()
+            })
+            .unwrap_or(0);
+
+        let will_optimize_ssd = app.auto_ssd_optimize
+            && ssd_item_count > 0
+            && matches!(
+                app.algorithm,
+                crate::config::Algorithm::RandomZero2Pass | crate::config::Algorithm::DoD3Pass
+            );
+
         egui::Window::new("Confirm Permanent Deletion")
             .collapsible(false)
             .resizable(false)
@@ -163,6 +182,18 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
                     "Permanently scrub {item_count} queued item(s) using {}?",
                     app.algorithm.label()
                 ));
+
+                if will_optimize_ssd {
+                    ui.add_space(4.0);
+                    ui.colored_label(
+                        egui::Color32::from_rgb(110, 210, 140),
+                        format!(
+                            "SSD Optimization: {ssd_item_count} item(s) on [SSD] will use 1-Pass (Zeros) + TRIM to prevent NAND wear."
+                        ),
+                    );
+                }
+
+                ui.add_space(4.0);
                 ui.colored_label(
                     egui::Color32::LIGHT_RED,
                     "This bypasses the Recycle Bin and cannot be undone.",
