@@ -49,11 +49,11 @@ The compiled executable will be generated at `target\release\ScrubRS.exe`.
 
 ## Demo & Screenshots
 
-https://github.com/user-attachments/assets/8d12b246-f265-45aa-b188-0fc5adeedf77
+https://github.com/user-attachments/assets/e8fdf51a-a1f7-4184-a914-5b427ca1c1a9
 
 | Shredder Tab | Options Tab | Explorer Context Menu |
 | :---: | :---: | :---: |
-| ![Shredder Tab](assets/screenshots/gui_main.webp) | ![Options Tab](assets/screenshots/gui_options.webp) | ![Explorer Context Menu](assets/screenshots/context.webp) |
+| ![Shredder Tab](assets/screenshots/gui_main.webp?v=2) | ![Options Tab](assets/screenshots/gui_options.webp?v=2) | ![Explorer Context Menu](assets/screenshots/context.webp) |
 
 ## Usage
 
