@@ -1,11 +1,11 @@
 use crate::config::Algorithm;
+use crate::ssd::{DriveKind, finalize_ntfs_erase, resolve_effective_algorithm};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Seek, SeekFrom, Write};
 #[cfg(windows)]
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use crate::ssd::{finalize_ntfs_erase, resolve_effective_algorithm, DriveKind};
 #[cfg(debug_assertions)]
 use std::thread;
 #[cfg(debug_assertions)]

@@ -1,7 +1,7 @@
 use crate::config::{Algorithm, load_config};
+use crate::constants::CURRENT_VERSION;
 use crate::shredder::{clear_readonly, collect_dir_contents, obfuscate_name, shred_file};
 use crate::ssd::resolve_effective_algorithm;
-use crate::constants::CURRENT_VERSION;
 use crate::updater::check_for_updates;
 use std::fs;
 use std::io::{self, Write};

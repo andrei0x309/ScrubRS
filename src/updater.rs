@@ -8,8 +8,7 @@ use windows_sys::Win32::Networking::WinHttp::{
 };
 
 use crate::constants::{
-    API_HOST, API_LATEST_RELEASE_PATH, CURRENT_VERSION, RAW_CARGO_TOML_PATH, RAW_HOST,
-    RELEASES_URL,
+    API_HOST, API_LATEST_RELEASE_PATH, CURRENT_VERSION, RAW_CARGO_TOML_PATH, RAW_HOST, RELEASES_URL,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

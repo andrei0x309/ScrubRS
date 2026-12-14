@@ -26,7 +26,6 @@ use win_utils::{load_window_icon, show_main_window};
 
 use constants::{APP_NAME, WINDOW_SIZE};
 
-
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
 

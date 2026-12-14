@@ -1,5 +1,5 @@
 use super::ScrubApp;
-use crate::ssd::detect_drive_kind;
+use crate::ssd::{DriveKind, detect_drive_kind};
 use eframe::egui;
 
 pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
@@ -99,6 +99,58 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
         }
         ui.label(status);
     });
+
+    egui::TopBottomPanel::bottom("drives_footer")
+        .show_separator_line(true)
+        .show_inside(ui, |ui| {
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.weak("Drives:");
+                let snapshot = app.detected_drives.lock().ok().and_then(|g| g.clone());
+
+                match snapshot {
+                    None => {
+                        ui.weak("Scanning...");
+                    }
+                    Some(drives) => {
+                        let known_drives: Vec<_> = drives
+                            .into_iter()
+                            .filter(|d| d.kind != DriveKind::Unknown)
+                            .collect();
+
+                        if known_drives.is_empty() {
+                            ui.weak("None detected");
+                        } else {
+                            for d in known_drives {
+                                let (label, color) = match d.kind {
+                                    DriveKind::Ssd => (
+                                        format!("{}: [SSD]", d.letter),
+                                        egui::Color32::from_rgb(110, 210, 140),
+                                    ),
+                                    DriveKind::Hdd => {
+                                        (format!("{}: [HDD]", d.letter), egui::Color32::LIGHT_GRAY)
+                                    }
+                                    DriveKind::Unknown => unreachable!(),
+                                };
+                                ui.colored_label(color, label);
+                            }
+                        }
+                    }
+                }
+
+                if ui
+                    .small_button("↻")
+                    .on_hover_text("Re-scan connected drives")
+                    .clicked()
+                {
+                    if let Ok(mut guard) = app.detected_drives.lock() {
+                        *guard = None;
+                    }
+                    app.start_drive_scan(ctx.clone());
+                }
+            });
+            ui.add_space(2.0);
+        });
 
     if app.show_confirm_modal {
         egui::Window::new("Confirm Permanent Deletion")

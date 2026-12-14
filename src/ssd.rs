@@ -1,20 +1,27 @@
 use crate::config::Algorithm;
 use std::collections::HashMap;
 use std::ffi::c_void;
+use std::fs::File;
+use std::io::{self, Seek, SeekFrom, Write};
 use std::path::Path;
+use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, OnceLock};
 use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-use std::fs::File;
-use std::io::{self, Seek, SeekFrom, Write};
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, GetLogicalDrives, OPEN_EXISTING,
 };
 use windows_sys::Win32::System::IO::DeviceIoControl;
 use windows_sys::Win32::System::Ioctl::{
     DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
     STORAGE_PROPERTY_QUERY, StorageDeviceSeekPenaltyProperty,
 };
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetectedDrive {
+    pub letter: char,
+    pub kind: DriveKind,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DriveKind {
@@ -178,4 +185,20 @@ fn query_seek_penalty(drive_letter: char) -> DriveKind {
             DriveKind::Unknown
         }
     }
+}
+
+pub fn detect_all_drives() -> Vec<DetectedDrive> {
+    let mask = unsafe { GetLogicalDrives() };
+    let mut drives = Vec::new();
+
+    for i in 0..26u8 {
+        if (mask & (1 << i)) != 0 {
+            let letter = (b'A' + i) as char;
+            let root = PathBuf::from(format!(r"{letter}:\"));
+            let kind = detect_drive_kind(&root);
+            drives.push(DetectedDrive { letter, kind });
+        }
+    }
+
+    drives
 }

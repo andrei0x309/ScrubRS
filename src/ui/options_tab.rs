@@ -1,7 +1,7 @@
 use super::ScrubApp;
 use crate::config::{Algorithm, AppConfig, save_config};
-use crate::registry::set_context_menu;
 use crate::constants::{CURRENT_VERSION, PROJECTS_URL, REPO_URL};
+use crate::registry::set_context_menu;
 use crate::updater::UpdateStatus;
 use eframe::egui;
 

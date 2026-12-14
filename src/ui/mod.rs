@@ -3,9 +3,10 @@ mod shredder_tab;
 mod worker;
 
 use crate::config::{Algorithm, AppConfig, load_config};
+use crate::constants::CURRENT_VERSION;
 use crate::registry::is_context_menu_installed;
-use crate::constants::{CURRENT_VERSION};
-use crate::updater::{check_for_updates, UpdateStatus};
+use crate::ssd::{DetectedDrive, detect_all_drives};
+use crate::updater::{UpdateStatus, check_for_updates};
 use crate::win_utils::{capture_window_handle, hide_main_window};
 use eframe::egui;
 use std::collections::VecDeque;
@@ -42,6 +43,7 @@ pub struct ScrubApp {
     pub exit_requested: Arc<AtomicBool>,
     pub state: Arc<Mutex<ProgressState>>,
     pub update_status: Arc<Mutex<UpdateStatus>>,
+    pub detected_drives: Arc<Mutex<Option<Vec<DetectedDrive>>>>,
     pub _tray: Option<TrayIcon>,
 }
 
@@ -81,9 +83,11 @@ impl ScrubApp {
                 done: false,
             })),
             update_status: Arc::new(Mutex::new(UpdateStatus::Idle)),
+            detected_drives: Arc::new(Mutex::new(None)),
             _tray: tray,
         };
-        app.start_update_check(ctx);
+        app.start_update_check(ctx.clone());
+        app.start_drive_scan(ctx);
         app
     }
 
@@ -107,6 +111,17 @@ impl ScrubApp {
             };
             if let Ok(mut guard) = update_status.lock() {
                 *guard = next;
+            }
+            ctx.request_repaint();
+        });
+    }
+
+    pub fn start_drive_scan(&self, ctx: egui::Context) {
+        let drives_arc = Arc::clone(&self.detected_drives);
+        std::thread::spawn(move || {
+            let drives = detect_all_drives();
+            if let Ok(mut guard) = drives_arc.lock() {
+                *guard = Some(drives);
             }
             ctx.request_repaint();
         });
