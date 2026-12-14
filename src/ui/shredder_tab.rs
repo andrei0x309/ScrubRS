@@ -1,4 +1,5 @@
 use super::ScrubApp;
+use crate::ssd::detect_drive_kind;
 use eframe::egui;
 
 pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
@@ -6,7 +7,13 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
     let has_items = item_count > 0;
 
     ui.horizontal(|ui| {
-        if ui.add_enabled(!busy && !app.show_confirm_modal, egui::Button::new("+ Add Files")).clicked() {
+        if ui
+            .add_enabled(
+                !busy && !app.show_confirm_modal,
+                egui::Button::new("+ Add Files"),
+            )
+            .clicked()
+        {
             if let Some(picked) = rfd::FileDialog::new().pick_files() {
                 for path in picked {
                     app.enqueue_target(path);
@@ -14,13 +21,25 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
             }
         }
 
-        if ui.add_enabled(!busy && !app.show_confirm_modal, egui::Button::new("+ Add Folder")).clicked() {
+        if ui
+            .add_enabled(
+                !busy && !app.show_confirm_modal,
+                egui::Button::new("+ Add Folder"),
+            )
+            .clicked()
+        {
             if let Some(folder) = rfd::FileDialog::new().pick_folder() {
                 app.enqueue_target(folder);
             }
         }
 
-        if ui.add_enabled(!busy && has_items && !app.show_confirm_modal, egui::Button::new("Clear")).clicked() {
+        if ui
+            .add_enabled(
+                !busy && has_items && !app.show_confirm_modal,
+                egui::Button::new("Clear"),
+            )
+            .clicked()
+        {
             if let Ok(mut q) = app.targets.lock() {
                 q.clear();
             }
@@ -33,18 +52,25 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
 
     ui.separator();
 
-    egui::ScrollArea::vertical().max_height(190.0).show(ui, |ui| {
-        if let Ok(queue) = app.targets.lock() {
-            if queue.is_empty() {
-                ui.weak("No files or folders queued.");
-            } else {
-                for path in queue.iter() {
-                    let tag = if path.is_dir() { "[DIR] " } else { "[FILE] " };
-                    ui.label(format!("{tag}{}", path.display()));
+    egui::ScrollArea::vertical()
+        .max_height(190.0)
+        .show(ui, |ui| {
+            if let Ok(queue) = app.targets.lock() {
+                if queue.is_empty() {
+                    ui.weak("No files or folders queued.");
+                } else {
+                    for path in queue.iter() {
+                        let type_tag = if path.is_dir() { "[DIR]" } else { "[FILE]" };
+                        let drive_badge = detect_drive_kind(path).badge();
+                        if drive_badge.is_empty() {
+                            ui.label(format!("{type_tag} {}", path.display()));
+                        } else {
+                            ui.label(format!("{type_tag} {drive_badge} {}", path.display()));
+                        }
+                    }
                 }
             }
-        }
-    });
+        });
 
     ui.separator();
 
@@ -61,7 +87,10 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
 
     ui.horizontal(|ui| {
         let can_shred = !busy && has_items && !app.show_confirm_modal;
-        if ui.add_enabled(can_shred, egui::Button::new("Scrub Now")).clicked() {
+        if ui
+            .add_enabled(can_shred, egui::Button::new("Scrub Now"))
+            .clicked()
+        {
             if app.confirm_before_scrub {
                 app.show_confirm_modal = true;
             } else {

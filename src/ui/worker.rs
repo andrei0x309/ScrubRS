@@ -4,14 +4,15 @@ use crate::config::Algorithm;
 use crate::shredder::{clear_readonly, collect_dir_contents, obfuscate_name, shred_file};
 use eframe::egui;
 use std::fs;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::thread;
 
 impl ScrubApp {
     pub fn start_shredding(&mut self, ctx: egui::Context) {
         let queue_arc = Arc::clone(&self.targets);
         let algo = self.algorithm;
+        let auto_ssd = self.auto_ssd_optimize;
         let is_shredding = Arc::clone(&self.is_shredding);
         let cancel = Arc::clone(&self.cancel_requested);
         let state = Arc::clone(&self.state);
@@ -70,7 +71,7 @@ impl ScrubApp {
                 }
                 ctx.request_repaint();
 
-                if shred_file(&item, algo, &cancel, |p| {
+                if shred_file(&item, algo, auto_ssd, &cancel, |p| {
                     let rem = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
                     let total = completed_files + 1 + rem;
                     let denom = total.max(1) as f32;

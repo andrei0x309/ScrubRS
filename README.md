@@ -18,24 +18,30 @@ ScrubRS securely overwrites file contents, obfuscates file/directory names, and 
 - **Dual GUI & CLI Modes:** Run interactively via the desktop UI or execute headless batch scrubs directly from PowerShell or Command Prompt.
 - **Windows Explorer Context Menu:** Toggleable **"Scrub with ScrubRS"** right-click entry for files and folders (stored per-user in `HKCU`).
 - **System Tray & Single-Instance IPC:** Minimizes to the system tray when closed and routes new targets from Explorer to the active instance over localhost (`127.0.0.1:49152`).
+- **Automatic SSD Detection & Wear Optimization:** Automatically detects NVMe/SATA SSDs via Windows storage IOCTLs (`StorageDeviceSeekPenaltyProperty`) and switches multi-pass overwrites (`2-Pass` / `DoD 3-Pass`) to a wear-safe **1-Pass (Zeros) + NTFS TRIM** erase (configurable in **Options** or via `--no-ssd-opt` in CLI).
 
 ## Installation
 
 ### Installer & Portable ZIP
+
 1. Grab `ScrubRS-Setup.exe` or `ScrubRS-vX.Y.Z-windows-x64-portable.zip` on [Releases](https://github.com/andrei0x309/ScrubRS/releases).
 2. **Setup Wizard:** Run `ScrubRS-Setup.exe` to add shortcuts, right-click menu support, or user `PATH`.
 3. **Portable Archive:** Extract the `.zip` anywhere and launch `ScrubRS.exe` without installing.
 
 ### Build from Source
+
 **Prerequisites:**
+
 - [Rust toolchain](https://rust-lang.org) (`x86_64-pc-windows-msvc`)
 
 **Commands:**
+
 ```powershell
 git clone https://github.com/andrei0x309/ScrubRS.git
 cd ScrubRS
 cargo build --release
 ```
+
 The compiled executable will be generated at `target\release\ScrubRS.exe`.
 
 ## Demo & Screenshots
@@ -49,12 +55,14 @@ https://github.com/user-attachments/assets/8d12b246-f265-45aa-b188-0fc5adeedf77
 ## Usage
 
 ### GUI Mode
+
 1. **Queue Targets:** Drag and drop files or folders into the **Shredder** tab, click **+ Add Files / + Add Folder**, or right-click items in Windows Explorer and select **Scrub with ScrubRS**.
 2. **Configure Preferences:** Open the **Options** tab to set your default overwrite algorithm, toggle the confirmation prompt, or enable/remove the Explorer context menu.
 3. **Scrub:** Click **Scrub Now** and confirm the prompt to permanently destroy all queued items.
 4. **System Tray:** Closing the window minimizes ScrubRS to the system tray. Right-click the tray icon and choose **Show UI** to restore or **Exit App** to quit completely.
 
 ### Command-Line (CLI) Mode
+
 If you enabled the **Add to PATH** option during installation (or added `target\release` to your `PATH`), you can run `ScrubRS` directly from any terminal:
 
 ```text
@@ -65,11 +73,15 @@ USAGE:
 OPTIONS:
   --cli                 Run in command-line mode (no GUI)
   -a, --algo <ALGO>     Overwrite mode: 1pass, 2pass, dod3 (default: saved config)
+  --no-ssd-opt          Disable automatic SSD 1-pass + TRIM optimization
   -y, --yes             Skip confirmation prompt
-  -h, --help            Show help message
+  --check-update        Check GitHub for a newer version
+  -V, --version         Print version information
+  -h, --help            Show this help message
 ```
 
 **Examples:**
+
 ```powershell
 # Scrub a file using your saved default algorithm (with confirmation prompt)
 ScrubRS.exe --cli secret.txt

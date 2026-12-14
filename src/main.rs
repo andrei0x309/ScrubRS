@@ -5,6 +5,7 @@ mod config;
 mod ipc;
 mod registry;
 mod shredder;
+mod ssd;
 mod tray;
 mod ui;
 mod updater;
@@ -18,7 +19,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tray::{setup_tray, TrayAction};
+use tray::{TrayAction, setup_tray};
 use ui::ScrubApp;
 use win_utils::{load_window_icon, show_main_window};
 

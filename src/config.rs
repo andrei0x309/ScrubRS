@@ -57,6 +57,7 @@ impl Algorithm {
 pub struct AppConfig {
     pub algorithm: Algorithm,
     pub confirm_before_scrub: bool,
+    pub auto_ssd_optimize: bool,
 }
 
 impl Default for AppConfig {
@@ -64,6 +65,7 @@ impl Default for AppConfig {
         Self {
             algorithm: Algorithm::RandomZero2Pass,
             confirm_before_scrub: true,
+            auto_ssd_optimize: true,
         }
     }
 }
@@ -84,8 +86,9 @@ pub fn load_config() -> AppConfig {
             cfg.algorithm = Algorithm::from_id(val);
         } else if let Some(val) = trimmed.strip_prefix("confirm=") {
             cfg.confirm_before_scrub = val.trim() != "false";
+        } else if let Some(val) = trimmed.strip_prefix("auto_ssd=") {
+            cfg.auto_ssd_optimize = val.trim() != "false";
         } else if !trimmed.is_empty() && !trimmed.contains('=') {
-            // Backwards compatibility with older single-line config.txt
             cfg.algorithm = Algorithm::from_id(trimmed);
         }
     }
@@ -99,9 +102,10 @@ pub fn save_config(cfg: AppConfig) -> io::Result<()> {
         fs::create_dir_all(parent)?;
     }
     let content = format!(
-        "algorithm={}\nconfirm={}\n",
+        "algorithm={}\nconfirm={}\nauto_ssd={}\n",
         cfg.algorithm.to_id(),
-        cfg.confirm_before_scrub
+        cfg.confirm_before_scrub,
+        cfg.auto_ssd_optimize
     );
     fs::write(path, content)
 }

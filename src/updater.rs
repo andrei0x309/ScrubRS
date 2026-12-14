@@ -1,10 +1,10 @@
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Networking::WinHttp::{
-    WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable,
-    WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
-    WinHttpSetTimeouts, INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-    WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+    INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE,
+    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect,
+    WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders,
+    WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
 };
 
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -109,17 +109,8 @@ fn https_get(host: &str, path: &str, accept: Option<&str>) -> Result<(u32, Strin
         None => (null(), 0),
     };
 
-    let sent = unsafe {
-        WinHttpSendRequest(
-            request.0,
-            headers_ptr,
-            headers_len,
-            null_mut(),
-            0,
-            0,
-            0,
-        )
-    };
+    let sent =
+        unsafe { WinHttpSendRequest(request.0, headers_ptr, headers_len, null_mut(), 0, 0, 0) };
     if sent == 0 {
         return Err(format!(
             "Network request failed: {}",

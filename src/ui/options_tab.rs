@@ -1,7 +1,7 @@
 use super::ScrubApp;
-use crate::config::{save_config, Algorithm, AppConfig};
+use crate::config::{Algorithm, AppConfig, save_config};
 use crate::registry::set_context_menu;
-use crate::updater::{UpdateStatus, CURRENT_VERSION, REPO_URL};
+use crate::updater::{CURRENT_VERSION, REPO_URL, UpdateStatus};
 use eframe::egui;
 
 pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -22,6 +22,23 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context) {
     );
 
     ui.add_space(10.0);
+    ui.strong("SSD Support & Optimization");
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.checkbox(
+            &mut app.auto_ssd_optimize,
+            "Auto-detect SSDs & optimize erase (1-Pass + TRIM)",
+        );
+        ui.colored_label(
+            egui::Color32::LIGHT_GREEN,
+            "✔ Supported (Windows IOCTL)",
+        );
+    });
+    ui.weak(
+        "Automatically detects SSD/NVMe drives and switches multi-pass overwrites to 1-Pass (Zeros) + NTFS TRIM to prevent unnecessary flash wear.",
+    );
+
+    ui.add_space(10.0);
     ui.strong("Safety");
     ui.add_space(4.0);
     ui.checkbox(
@@ -34,6 +51,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context) {
         let cfg = AppConfig {
             algorithm: app.algorithm,
             confirm_before_scrub: app.confirm_before_scrub,
+            auto_ssd_optimize: app.auto_ssd_optimize,
         };
         match save_config(cfg) {
             Ok(_) => app.options_feedback = "Preferences saved.".to_owned(),

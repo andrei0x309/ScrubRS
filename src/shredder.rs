@@ -5,6 +5,7 @@ use std::io::{self, Seek, SeekFrom, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use crate::ssd::{finalize_ntfs_erase, resolve_effective_algorithm, DriveKind};
 #[cfg(debug_assertions)]
 use std::thread;
 #[cfg(debug_assertions)]
@@ -20,7 +21,6 @@ pub struct ShredProgress {
     pub speed_mbps: f64,
     pub flushing: bool,
 }
-
 
 enum PassPattern {
     Fixed(u8),
@@ -54,12 +54,15 @@ pub fn collect_dir_contents(dir: &Path, files: &mut Vec<PathBuf>, dirs: &mut Vec
 pub fn shred_file<F>(
     path: &Path,
     algo: Algorithm,
+    auto_ssd_optimize: bool,
     cancel: &AtomicBool,
     mut on_progress: F,
 ) -> io::Result<()>
 where
     F: FnMut(ShredProgress),
 {
+    let (effective_algo, drive_kind) = resolve_effective_algorithm(path, algo, auto_ssd_optimize);
+
     #[cfg(debug_assertions)]
     if algo == Algorithm::DummyTest {
         for step in 1..=50 {
@@ -79,9 +82,9 @@ where
     let metadata = fs::metadata(path)?;
     clear_readonly(path)?;
     let len = metadata.len();
-    let total_passes = algo.pass_count() as f32;
+    let total_passes = effective_algo.pass_count() as f32;
 
-    let patterns = match algo {
+    let patterns = match effective_algo {
         Algorithm::Zero1Pass => vec![PassPattern::Fixed(0x00)],
         Algorithm::RandomZero2Pass => vec![PassPattern::Random, PassPattern::Fixed(0x00)],
         Algorithm::DoD3Pass => vec![
@@ -159,6 +162,8 @@ where
             flushing: false,
         });
     }
+
+    finalize_ntfs_erase(&mut file, len, drive_kind == DriveKind::Ssd)?;
 
     drop(file);
 

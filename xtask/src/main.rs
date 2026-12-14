@@ -52,7 +52,9 @@ fn run_release_cli(args: &[String]) -> ExitCode {
                     "minor" => Some(BumpKind::Minor),
                     "major" => Some(BumpKind::Major),
                     other => {
-                        eprintln!("Error: invalid bump level '{other}'. Use patch, minor, or major.");
+                        eprintln!(
+                            "Error: invalid bump level '{other}'. Use patch, minor, or major."
+                        );
                         return ExitCode::FAILURE;
                     }
                 };
@@ -103,6 +105,8 @@ fn run_release(dry_run: bool, bump: Option<BumpKind>) -> Result<(), String> {
     }
 
     git::tag_and_push(&tag)?;
-    println!("\nDone! Pushed tag {tag}. GitHub Actions will build and publish the release shortly.");
+    println!(
+        "\nDone! Pushed tag {tag}. GitHub Actions will build and publish the release shortly."
+    );
     Ok(())
 }

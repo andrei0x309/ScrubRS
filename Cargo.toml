@@ -1,6 +1,6 @@
 [package]
 name = "ScrubRS"
-version = "0.2.1"
+version = "0.3.1"
 edition = "2024"
 description = "A fast, lightweight Windows file and folder shredder with GUI and CLI modes."
 license = "MIT"
@@ -18,8 +18,17 @@ getrandom = "0.4.4"
 image = { version = "0.25.10", default-features = false, features = ["ico"] }
 rfd = "0.17.2"
 tray-icon = "0.28.0"
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_UI_WindowsAndMessaging", "Win32_System_Console"] }
 winreg = "0.56.0"
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [profile.release]
 strip = true

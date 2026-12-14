@@ -2,9 +2,9 @@ mod options_tab;
 mod shredder_tab;
 mod worker;
 
-use crate::config::{load_config, Algorithm, AppConfig};
+use crate::config::{Algorithm, AppConfig, load_config};
 use crate::registry::is_context_menu_installed;
-use crate::updater::{check_for_updates, UpdateStatus, CURRENT_VERSION};
+use crate::updater::{CURRENT_VERSION, UpdateStatus, check_for_updates};
 use crate::win_utils::{capture_window_handle, hide_main_window};
 use eframe::egui;
 use std::collections::VecDeque;
@@ -32,6 +32,7 @@ pub struct ScrubApp {
     pub incoming_ipc: Arc<Mutex<Vec<PathBuf>>>,
     pub algorithm: Algorithm,
     pub confirm_before_scrub: bool,
+    pub auto_ssd_optimize: bool,
     pub show_confirm_modal: bool,
     pub context_menu_enabled: bool,
     pub options_feedback: String,
@@ -66,6 +67,7 @@ impl ScrubApp {
             incoming_ipc,
             algorithm: saved_cfg.algorithm,
             confirm_before_scrub: saved_cfg.confirm_before_scrub,
+            auto_ssd_optimize: saved_cfg.auto_ssd_optimize,
             show_confirm_modal: false,
             context_menu_enabled: is_context_menu_installed(),
             options_feedback: String::new(),
@@ -162,14 +164,10 @@ impl eframe::App for ScrubApp {
                 ui.heading("ScrubRS");
                 ui.weak(format!("v{CURRENT_VERSION}"));
 
-                let available_update = self
-                    .update_status
-                    .lock()
-                    .ok()
-                    .and_then(|s| match &*s {
-                        UpdateStatus::Available(info) => Some(info.clone()),
-                        _ => None,
-                    });
+                let available_update = self.update_status.lock().ok().and_then(|s| match &*s {
+                    UpdateStatus::Available(info) => Some(info.clone()),
+                    _ => None,
+                });
                 if let Some(info) = available_update {
                     if ui
                         .small_button(format!("Update v{} available", info.latest_version))
@@ -182,11 +180,17 @@ impl eframe::App for ScrubApp {
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_enabled_ui(!busy && !self.show_confirm_modal, |ui| {
-                        if ui.selectable_label(self.tab == ActiveTab::Options, "Options").clicked() {
+                        if ui
+                            .selectable_label(self.tab == ActiveTab::Options, "Options")
+                            .clicked()
+                        {
                             self.tab = ActiveTab::Options;
                             self.options_feedback.clear();
                         }
-                        if ui.selectable_label(self.tab == ActiveTab::Shredder, "Shredder").clicked() {
+                        if ui
+                            .selectable_label(self.tab == ActiveTab::Shredder, "Shredder")
+                            .clicked()
+                        {
                             self.tab = ActiveTab::Shredder;
                         }
                     });

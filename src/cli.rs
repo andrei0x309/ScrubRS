@@ -1,12 +1,13 @@
-use crate::config::{load_config, Algorithm};
+use crate::config::{Algorithm, load_config};
 use crate::shredder::{clear_readonly, collect_dir_contents, obfuscate_name, shred_file};
-use crate::updater::{check_for_updates, CURRENT_VERSION};
+use crate::ssd::resolve_effective_algorithm;
+use crate::updater::{CURRENT_VERSION, check_for_updates};
 use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
-use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
 
 pub fn is_cli_invocation(args: &[String]) -> bool {
     args.iter().any(|a| a.starts_with('-'))
@@ -17,7 +18,9 @@ pub fn run(args: &[String]) -> ExitCode {
         AttachConsole(ATTACH_PARENT_PROCESS);
     }
 
-    let mut algo = load_config().algorithm;
+    let cfg = load_config();
+    let mut algo = cfg.algorithm;
+    let mut auto_ssd = cfg.auto_ssd_optimize;
     let mut skip_confirm = false;
     let mut targets: Vec<PathBuf> = Vec::new();
 
@@ -54,6 +57,7 @@ pub fn run(args: &[String]) -> ExitCode {
                 };
             }
             "--cli" => {}
+            "--no-ssd-opt" => auto_ssd = false,
             "-y" | "--yes" => skip_confirm = true,
             "-a" | "--algo" => {
                 let Some(val) = iter.next() else {
@@ -119,10 +123,15 @@ pub fn run(args: &[String]) -> ExitCode {
 
     for (idx, file) in files.iter().enumerate() {
         let name = file.display();
-        print!("\x1b[2K\r[{}/{}] Scrubbing {name}... 0%", idx + 1, total_files);
+        print!(
+            "\x1b[2K\r[{}/{}] Scrubbing {name}... 0%",
+            idx + 1,
+            total_files
+        );
+
         let _ = io::stdout().flush();
 
-        let res = shred_file(file, algo, &cancel, |p| {
+        let res = shred_file(file, algo, auto_ssd, &cancel, |p| {
             let pct = (p.fraction * 100.0).round() as u32;
             let metrics = if p.flushing {
                 format!("{pct}% • flushing...")
@@ -132,22 +141,29 @@ pub fn run(args: &[String]) -> ExitCode {
                 format!("{pct}%")
             };
 
+            let (effective_algo, drive_kind) = resolve_effective_algorithm(file, algo, auto_ssd);
+            let ssd_note = if drive_kind == crate::ssd::DriveKind::Ssd && effective_algo != algo {
+                " [SSD -> 1-Pass]"
+            } else {
+                ""
+            };
             print!(
-                "\x1b[2K\r[{}/{}] Scrubbing {name}... {metrics}",
+                "\x1b[2K\r[{}/{}] Scrubbing {name}{ssd_note}... {metrics}",
                 idx + 1,
                 total_files
             );
+
             let _ = io::stdout().flush();
         });
 
         match res {
-            Ok(_) => println!("\x1b[2K\r[{}/{}] Scrubbed {name} - OK", idx + 1, total_files),
+            Ok(_) => println!(
+                "\x1b[2K\r[{}/{}] Scrubbed {name} - OK",
+                idx + 1,
+                total_files
+            ),
             Err(e) => {
-                println!(
-                    "\x1b[2K\r[{}/{}] Failed {name} ({e})",
-                    idx + 1,
-                    total_files
-                );
+                println!("\x1b[2K\r[{}/{}] Failed {name} ({e})", idx + 1, total_files);
                 failed += 1;
             }
         }
@@ -177,6 +193,7 @@ fn print_help() {
           ScrubRS.exe --cli [OPTIONS] <PATHS>...\n\n\
         OPTIONS:\n  \
           --cli                 Run in command-line mode (no GUI)\n  \
+          --no-ssd-opt          Disable automatic SSD 1-pass + TRIM optimization\n \
           -a, --algo <ALGO>     Overwrite mode: 1pass, 2pass, dod3 (default: saved config)\n  \
           -y, --yes             Skip confirmation prompt\n  \
           --check-update        Check GitHub for a newer version\n  \

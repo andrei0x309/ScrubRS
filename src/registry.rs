@@ -1,7 +1,7 @@
 use std::env;
 use std::io;
-use winreg::enums::*;
 use winreg::RegKey;
+use winreg::enums::*;
 
 pub fn set_context_menu(enable: bool) -> io::Result<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
@@ -29,5 +29,6 @@ pub fn set_context_menu(enable: bool) -> io::Result<()> {
 
 pub fn is_context_menu_installed() -> bool {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    hkcu.open_subkey(r"Software\Classes\*\shell\ScrubRS").is_ok()
+    hkcu.open_subkey(r"Software\Classes\*\shell\ScrubRS")
+        .is_ok()
 }

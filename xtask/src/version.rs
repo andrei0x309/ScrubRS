@@ -26,8 +26,8 @@ pub fn prepare_version(bump: Option<BumpKind>) -> Result<String, String> {
 
 pub fn sync_installer_version(version: &str) -> Result<(), String> {
     let iss_path = Path::new("installer.iss");
-    let content = fs::read_to_string(iss_path)
-        .map_err(|e| format!("Failed to read installer.iss: {e}"))?;
+    let content =
+        fs::read_to_string(iss_path).map_err(|e| format!("Failed to read installer.iss: {e}"))?;
 
     let mut updated = false;
     let new_lines: Vec<String> = content
@@ -74,7 +74,9 @@ fn bump_semver(current: &str, kind: BumpKind) -> Result<String, String> {
         .ok_or_else(|| format!("Invalid patch version in '{current}'"))?;
 
     if parts.next().is_some() {
-        return Err(format!("Unexpected extra version components in '{current}'"));
+        return Err(format!(
+            "Unexpected extra version components in '{current}'"
+        ));
     }
 
     let (new_major, new_minor, new_patch) = match kind {
