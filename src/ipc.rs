@@ -17,9 +17,10 @@ pub fn try_forward_to_existing(paths: &[PathBuf]) -> bool {
     false
 }
 
-pub fn start_ipc_server<F>(incoming_targets: Arc<Mutex<Vec<PathBuf>>>, on_wake: F)
+pub fn start_ipc_server<F, E>(incoming_targets: Arc<Mutex<Vec<PathBuf>>>, on_wake: F, on_exit: E)
 where
     F: Fn() + Send + 'static,
+    E: Fn() + Send + 'static,
 {
     let Ok(listener) = TcpListener::bind(IPC_ADDR) else {
         return;
@@ -32,7 +33,10 @@ where
 
             for line in reader.lines().map_while(Result::ok) {
                 let trimmed = line.trim();
-                if trimmed == "SHOW" {
+                if trimmed == "EXIT" {
+                    on_exit();
+                    return;
+                } else if trimmed == "SHOW" {
                     on_wake();
                 } else if !trimmed.is_empty() {
                     let path = PathBuf::from(trimmed);

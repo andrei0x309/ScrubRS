@@ -74,10 +74,24 @@ fn run_gui(initial_targets: Vec<PathBuf>) -> eframe::Result {
             let exit_requested = Arc::new(AtomicBool::new(false));
 
             let ctx_ipc = cc.egui_ctx.clone();
-            start_ipc_server(Arc::clone(&incoming_ipc), move || {
-                show_main_window();
-                ctx_ipc.request_repaint();
-            });
+            let ctx_ipc_exit = cc.egui_ctx.clone();
+            let exit_flag_ipc = Arc::clone(&exit_requested);
+            let cancel_flag_ipc = Arc::clone(&cancel_requested);
+
+            start_ipc_server(
+                Arc::clone(&incoming_ipc),
+                move || {
+                    show_main_window();
+                    ctx_ipc.request_repaint();
+                },
+                move || {
+                    cancel_flag_ipc.store(true, Ordering::SeqCst);
+                    exit_flag_ipc.store(true, Ordering::SeqCst);
+                    show_main_window();
+                    ctx_ipc_exit.send_viewport_cmd(egui::ViewportCommand::Close);
+                    ctx_ipc_exit.request_repaint();
+                },
+            );
 
             let ctx_tray = cc.egui_ctx.clone();
             let busy_flag = Arc::clone(&is_shredding);
