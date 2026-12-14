@@ -7,15 +7,10 @@ use windows_sys::Win32::Networking::WinHttp::{
     WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
 };
 
-pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const REPO_URL: &str = "https://github.com/andrei0x309/ScrubRS";
-pub const RELEASES_URL: &str = "https://github.com/andrei0x309/ScrubRS/releases";
-
-const API_HOST: &str = "api.github.com";
-const API_LATEST_RELEASE_PATH: &str = "/repos/andrei0x309/ScrubRS/releases/latest";
-
-const RAW_HOST: &str = "raw.githubusercontent.com";
-const RAW_CARGO_TOML_PATH: &str = "/andrei0x309/ScrubRS/main/Cargo.toml";
+use crate::constants::{
+    API_HOST, API_LATEST_RELEASE_PATH, CURRENT_VERSION, RAW_CARGO_TOML_PATH, RAW_HOST,
+    RELEASES_URL,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateInfo {

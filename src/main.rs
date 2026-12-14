@@ -2,6 +2,7 @@
 
 mod cli;
 mod config;
+mod constants;
 mod ipc;
 mod registry;
 mod shredder;
@@ -22,6 +23,9 @@ use std::sync::{Arc, Mutex};
 use tray::{TrayAction, setup_tray};
 use ui::ScrubApp;
 use win_utils::{load_window_icon, show_main_window};
+
+use constants::{APP_NAME, WINDOW_SIZE};
+
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -51,7 +55,7 @@ fn main() -> ExitCode {
 }
 
 fn run_gui(initial_targets: Vec<PathBuf>) -> eframe::Result {
-    let mut viewport = egui::ViewportBuilder::default().with_inner_size([480.0, 430.0]);
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size(WINDOW_SIZE);
     if let Some(icon) = load_window_icon() {
         viewport = viewport.with_icon(icon);
     }
@@ -62,7 +66,7 @@ fn run_gui(initial_targets: Vec<PathBuf>) -> eframe::Result {
     };
 
     eframe::run_native(
-        "ScrubRS",
+        APP_NAME,
         options,
         Box::new(|cc| {
             let incoming_ipc = Arc::new(Mutex::new(Vec::new()));

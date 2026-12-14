@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-const IPC_ADDR: &str = "127.0.0.1:49152";
+use crate::constants::IPC_ADDR;
 
 pub fn try_forward_to_existing(paths: &[PathBuf]) -> bool {
     if let Ok(mut stream) = TcpStream::connect(IPC_ADDR) {

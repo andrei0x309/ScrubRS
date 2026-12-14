@@ -1,7 +1,8 @@
 use super::ScrubApp;
 use crate::config::{Algorithm, AppConfig, save_config};
 use crate::registry::set_context_menu;
-use crate::updater::{CURRENT_VERSION, REPO_URL, UpdateStatus};
+use crate::constants::{CURRENT_VERSION, PROJECTS_URL, REPO_URL};
+use crate::updater::UpdateStatus;
 use eframe::egui;
 
 pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -143,5 +144,12 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context) {
             }
         }
     });
+
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label("More projects by andrei0x309:");
+        ui.hyperlink_to("flashsoft.eu/projects", PROJECTS_URL);
+    });
+
     });
 }

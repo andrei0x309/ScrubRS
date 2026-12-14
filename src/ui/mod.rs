@@ -4,7 +4,8 @@ mod worker;
 
 use crate::config::{Algorithm, AppConfig, load_config};
 use crate::registry::is_context_menu_installed;
-use crate::updater::{CURRENT_VERSION, UpdateStatus, check_for_updates};
+use crate::constants::{CURRENT_VERSION};
+use crate::updater::{check_for_updates, UpdateStatus};
 use crate::win_utils::{capture_window_handle, hide_main_window};
 use eframe::egui;
 use std::collections::VecDeque;
