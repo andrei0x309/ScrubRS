@@ -6,9 +6,7 @@ use std::io::{self, Seek, SeekFrom, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(debug_assertions)]
 use std::thread;
-#[cfg(debug_assertions)]
 use std::time::Duration;
 use std::time::Instant;
 
