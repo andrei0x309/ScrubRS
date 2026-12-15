@@ -15,9 +15,11 @@ impl ScrubApp {
         let auto_ssd = self.auto_ssd_optimize;
         let is_shredding = Arc::clone(&self.is_shredding);
         let cancel = Arc::clone(&self.cancel_requested);
+        let pause = Arc::clone(&self.pause_requested);
         let state = Arc::clone(&self.state);
 
         cancel.store(false, Ordering::SeqCst);
+        pause.store(false, Ordering::SeqCst);
         is_shredding.store(true, Ordering::SeqCst);
         if let Ok(mut s) = state.lock() {
             s.progress = 0.0;
@@ -71,33 +73,53 @@ impl ScrubApp {
                 }
                 ctx.request_repaint();
 
-                if shred_file(&item, algo, auto_ssd, &cancel, |p| {
-                    let rem = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
-                    let total = completed_files + 1 + rem;
-                    let denom = total.max(1) as f32;
-                    let pct = (p.fraction * 100.0).round() as u32;
+                let res = shred_file(
+                    &item,
+                    algo,
+                    auto_ssd,
+                    &cancel,
 
-                    let metrics = if p.flushing {
-                        format!("{pct}% • flushing...")
-                    } else if p.speed_mbps > 0.1 {
-                        format!("{pct}% • {:.1} MB/s", p.speed_mbps)
-                    } else {
-                        format!("{pct}%")
-                    };
+                    |p| {
+                        let rem = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
+                        let total = completed_files + 1 + rem;
+                        let denom = total.max(1) as f32;
+                        let pct = (p.fraction * 100.0).round() as u32;
 
-                    if let Ok(mut s) = state.lock() {
-                        s.progress = (completed_files as f32 + p.fraction) / denom;
-                        s.status = format!(
-                            "Scrubbing ({}/{}) [{metrics}]: {file_name}",
-                            completed_files + 1,
-                            total,
-                        );
+                        let metrics = if p.flushing {
+                            format!("{pct}% • flushing...")
+                        } else if p.speed_mbps > 0.1 {
+                            format!("{pct}% • {:.1} MB/s", p.speed_mbps)
+                        } else {
+                            format!("{pct}%")
+                        };
+
+                        if let Ok(mut s) = state.lock() {
+                            s.progress = (completed_files as f32 + p.fraction) / denom;
+                            s.status = format!(
+                                "Scrubbing ({}/{}) [{metrics}]: {file_name}",
+                                completed_files + 1,
+                                total,
+                            );
+                        }
+                        ctx.request_repaint();
+                    },
+                    &pause,
+                );
+
+                match res {
+                    Ok(()) => {
+                        completed_files += 1;
                     }
-                    ctx.request_repaint();
-                })
-                .is_ok()
-                {
-                    completed_files += 1;
+                    Err(_) if cancel.load(Ordering::SeqCst) => {
+                        // Put the partially overwritten file back at the front of the queue so it can be resumed later
+                        if let Ok(mut q) = queue_arc.lock() {
+                            q.push_front(item);
+                        }
+                        break;
+                    }
+                    Err(_) => {
+                        // Non-cancellation I/O error: skip to next item
+                    }
                 }
             }
 
@@ -115,15 +137,19 @@ impl ScrubApp {
                 }
             }
 
+            let was_cancelled = cancel.load(Ordering::SeqCst);
             if let Ok(mut s) = state.lock() {
-                s.progress = 1.0;
+                if !was_cancelled {
+                    s.progress = 1.0;
+                }
                 s.done = true;
-                s.status = if cancel.load(Ordering::SeqCst) {
-                    "Scrubbing stopped by user.".to_owned()
+                s.status = if was_cancelled {
+                    "Scrubbing cancelled (partially overwritten files kept in queue).".to_owned()
                 } else {
                     format!("Finished: processed {completed_files} file(s).")
                 };
             }
+            pause.store(false, Ordering::SeqCst);
             is_shredding.store(false, Ordering::SeqCst);
             ctx.request_repaint();
         });

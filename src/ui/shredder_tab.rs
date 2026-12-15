@@ -1,17 +1,16 @@
 use super::ScrubApp;
 use crate::ssd::{DriveKind, detect_drive_kind};
 use eframe::egui;
+use std::sync::atomic::Ordering;
 
 pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
     let item_count: usize = app.targets.lock().map(|q| q.len()).unwrap_or(0);
     let has_items = item_count > 0;
+    let modal_open = app.show_confirm_modal || app.show_cancel_modal;
 
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(
-                !busy && !app.show_confirm_modal,
-                egui::Button::new("+ Add Files"),
-            )
+            .add_enabled(!busy && !modal_open, egui::Button::new("+ Add Files"))
             .clicked()
         {
             if let Some(picked) = rfd::FileDialog::new().pick_files() {
@@ -22,10 +21,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
         }
 
         if ui
-            .add_enabled(
-                !busy && !app.show_confirm_modal,
-                egui::Button::new("+ Add Folder"),
-            )
+            .add_enabled(!busy && !modal_open, egui::Button::new("+ Add Folder"))
             .clicked()
         {
             if let Some(folder) = rfd::FileDialog::new().pick_folder() {
@@ -35,7 +31,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
 
         if ui
             .add_enabled(
-                !busy && has_items && !app.show_confirm_modal,
+                !busy && has_items && !modal_open,
                 egui::Button::new("Clear"),
             )
             .clicked()
@@ -86,15 +82,28 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
     }
 
     ui.horizontal(|ui| {
-        let can_shred = !busy && has_items && !app.show_confirm_modal;
-        if ui
-            .add_enabled(can_shred, egui::Button::new("Scrub Now"))
-            .clicked()
-        {
-            if app.confirm_before_scrub {
-                app.show_confirm_modal = true;
-            } else {
-                app.start_shredding(ctx.clone());
+        if busy {
+            if ui
+                .add_enabled(
+                    !app.show_cancel_modal,
+                    egui::Button::new("Cancel").fill(egui::Color32::from_rgb(160, 40, 40)),
+                )
+                .clicked()
+            {
+                app.pause_requested.store(true, Ordering::SeqCst);
+                app.show_cancel_modal = true;
+            }
+        } else {
+            let can_shred = has_items && !modal_open;
+            if ui
+                .add_enabled(can_shred, egui::Button::new("Scrub Now"))
+                .clicked()
+            {
+                if app.confirm_before_scrub {
+                    app.show_confirm_modal = true;
+                } else {
+                    app.start_shredding(ctx.clone());
+                }
             }
         }
         ui.label(status);
@@ -114,7 +123,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
                     }
                     Some(ref drives) => {
                         let known_drives: Vec<_> = drives
-                            .into_iter()
+                            .iter()
                             .filter(|d| d.kind != DriveKind::Unknown)
                             .collect();
 
@@ -214,6 +223,42 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
 
                     if ui.button("Cancel").clicked() {
                         app.show_confirm_modal = false;
+                    }
+                });
+            });
+    }
+
+    if app.show_cancel_modal {
+        egui::Window::new("Cancel Scrubbing?")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.add_space(4.0);
+                ui.label("Are you sure you want to stop scrubbing now?");
+                ui.add_space(4.0);
+                ui.colored_label(
+                    egui::Color32::from_rgb(240, 190, 80),
+                    "Any file currently being overwritten will remain on disk in a corrupted state and stay in your queue so you can resume scrubbing later.",
+                );
+                ui.add_space(10.0);
+
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(
+                            egui::Button::new("Yes, Stop Now")
+                                .fill(egui::Color32::from_rgb(160, 40, 40)),
+                        )
+                        .clicked()
+                    {
+                        app.cancel_requested.store(true, Ordering::SeqCst);
+                        app.pause_requested.store(false, Ordering::SeqCst);
+                        app.show_cancel_modal = false;
+                    }
+
+                    if ui.button("Continue Scrubbing").clicked() {
+                        app.pause_requested.store(false, Ordering::SeqCst);
+                        app.show_cancel_modal = false;
                     }
                 });
             });

@@ -57,6 +57,7 @@ pub fn shred_file<F>(
     auto_ssd_optimize: bool,
     cancel: &AtomicBool,
     mut on_progress: F,
+    pause: &AtomicBool,
 ) -> io::Result<()>
 where
     F: FnMut(ShredProgress),
@@ -66,6 +67,12 @@ where
     #[cfg(debug_assertions)]
     if algo == Algorithm::DummyTest {
         for step in 1..=50 {
+            while pause.load(Ordering::SeqCst) {
+                if cancel.load(Ordering::SeqCst) {
+                    return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
             if cancel.load(Ordering::SeqCst) {
                 return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
             }
@@ -111,6 +118,12 @@ where
         let mut written_in_pass: u64 = 0;
 
         while written_in_pass < len {
+            while pause.load(Ordering::SeqCst) {
+                if cancel.load(Ordering::SeqCst) {
+                    return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
             if cancel.load(Ordering::SeqCst) {
                 return Err(io::Error::new(io::ErrorKind::Interrupted, "Cancelled"));
             }

@@ -131,7 +131,7 @@ pub fn run(args: &[String]) -> ExitCode {
         );
 
         let _ = io::stdout().flush();
-
+        let never_pause = AtomicBool::new(false);
         let res = shred_file(file, algo, auto_ssd, &cancel, |p| {
             let pct = (p.fraction * 100.0).round() as u32;
             let metrics = if p.flushing {
@@ -155,7 +155,7 @@ pub fn run(args: &[String]) -> ExitCode {
             );
 
             let _ = io::stdout().flush();
-        });
+        }, &never_pause);
 
         match res {
             Ok(_) => println!(

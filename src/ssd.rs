@@ -242,10 +242,8 @@ fn query_seek_penalty(drive_letter: char) -> DriveKind {
                 if extents.NumberOfDiskExtents > 0 {
                     let disk_num = extents.Extents[0].DiskNumber;
                     let phys_path = format!(r"\\.\PhysicalDrive{disk_num}");
-                    let wide_phys: Vec<u16> = phys_path
-                        .encode_utf16()
-                        .chain(std::iter::once(0))
-                        .collect();
+                    let wide_phys: Vec<u16> =
+                        phys_path.encode_utf16().chain(std::iter::once(0)).collect();
 
                     let phys_handle = CreateFileW(
                         wide_phys.as_ptr(),
