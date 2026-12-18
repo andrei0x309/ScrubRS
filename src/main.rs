@@ -29,23 +29,30 @@ use constants::{APP_NAME, WINDOW_SIZE};
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
 
-    // If any CLI flag is passed (e.g., --cli, --help, -y), run in headless CLI mode
+    // 1. Handle headless CLI mode immediately without touching the GUI IPC port
     if cli::is_cli_invocation(&args) {
         return cli::run(&args);
     }
 
-    // Standard GUI / Explorer context-menu flow (bare file/folder paths)
+    // 2. Collect valid file/folder paths passed via Explorer or drag-and-drop
     let initial_targets: Vec<PathBuf> = env::args_os()
         .skip(1)
         .map(PathBuf::from)
         .filter(|p| p.is_file() || p.is_dir())
         .collect();
 
-    if try_forward_to_existing(&initial_targets) {
-        return ExitCode::SUCCESS;
-    }
+    // 3. Either forward targets to an existing GUI instance OR become the single primary instance
+    let listener = loop {
+        if try_forward_to_existing(&initial_targets) {
+            return ExitCode::SUCCESS;
+        }
+        if let Ok(l) = std::net::TcpListener::bind(crate::constants::IPC_ADDR) {
+            break l;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
 
-    if let Err(e) = run_gui(initial_targets) {
+    if let Err(e) = run_gui(initial_targets, listener) {
         eprintln!("GUI error: {e}");
         return ExitCode::FAILURE;
     }
@@ -53,7 +60,8 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn run_gui(initial_targets: Vec<PathBuf>) -> eframe::Result {
+fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> eframe::Result {
+    registry::sync_context_menu_if_installed();
     let mut viewport = egui::ViewportBuilder::default().with_inner_size(WINDOW_SIZE);
     if let Some(icon) = load_window_icon() {
         viewport = viewport.with_icon(icon);
@@ -61,6 +69,8 @@ fn run_gui(initial_targets: Vec<PathBuf>) -> eframe::Result {
 
     let options = eframe::NativeOptions {
         viewport,
+        vsync: false,
+        hardware_acceleration: eframe::HardwareAcceleration::Preferred,
         ..Default::default()
     };
 
@@ -79,6 +89,7 @@ fn run_gui(initial_targets: Vec<PathBuf>) -> eframe::Result {
             let cancel_flag_ipc = Arc::clone(&cancel_requested);
 
             start_ipc_server(
+                listener,
                 Arc::clone(&incoming_ipc),
                 move || {
                     show_main_window();

@@ -41,6 +41,13 @@ Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS"; ValueType: strin
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\ScrubRS.exe"; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ScrubRS.exe"" ""%1"""; Tasks: contextmenu
 
+Root: HKCU; Subkey: "Software\Classes\*\shell\ScrubRS"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: contextmenu
+
+; Refresh MultiSelectModel on upgrade if the user previously enabled the context menu inside the app
+Root: HKCU; Subkey: "Software\Classes\*\shell\ScrubRS"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Check: ContextMenuExists
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Check: DirContextMenuExists
+
 ; Always remove these keys on uninstall even if enabled later in the app
 Root: HKCU; Subkey: "Software\Classes\*\shell\ScrubRS"; Flags: uninsdeletekey dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS"; Flags: uninsdeletekey dontcreatekey
@@ -67,6 +74,16 @@ begin
   Sleep(250);
   Exec('taskkill.exe', '/F /IM ScrubRS.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := '';
+end;
+
+function ContextMenuExists: Boolean;
+begin
+  Result := RegKeyExists(HKEY_CURRENT_USER, 'Software\Classes\*\shell\ScrubRS');
+end;
+
+function DirContextMenuExists: Boolean;
+begin
+  Result := RegKeyExists(HKEY_CURRENT_USER, 'Software\Classes\Directory\shell\ScrubRS');
 end;
 
 function SendNotifyMessageW(hWnd: HWND; Msg: Cardinal; wParam: LongInt; lParam: string): BOOL;
@@ -126,3 +143,4 @@ begin
   if CurUninstallStep = usPostUninstall then
     EnvRemovePath(ExpandConstant('{app}'));
 end;
+

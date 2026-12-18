@@ -167,6 +167,21 @@ impl eframe::App for ScrubApp {
             }
         }
 
+        if let Ok(mut incoming) = self.incoming_ipc.lock() {
+            if !incoming.is_empty() {
+                for path in incoming.drain(..) {
+                    self.enqueue_target(path);
+                }
+                if !busy {
+                    self.tab = ActiveTab::Shredder;
+                }
+            }
+        }
+
+        if crate::win_utils::is_window_hidden() {
+            return;
+        }
+
         if self.tab == ActiveTab::Shredder && !self.show_confirm_modal {
             ctx.input(|i| {
                 for dropped in &i.raw.dropped_files {

@@ -7,25 +7,26 @@ use std::thread;
 use crate::constants::IPC_ADDR;
 
 pub fn try_forward_to_existing(paths: &[PathBuf]) -> bool {
-    if let Ok(mut stream) = TcpStream::connect(IPC_ADDR) {
-        for p in paths {
-            let _ = writeln!(stream, "{}", p.display());
-        }
-        let _ = writeln!(stream, "SHOW");
-        return true;
+    let Ok(mut stream) = TcpStream::connect(IPC_ADDR) else {
+        return false;
+    };
+    for p in paths {
+        let _ = writeln!(stream, "{}", p.display());
     }
-    false
+    let _ = writeln!(stream, "SHOW");
+    let _ = stream.flush();
+    true
 }
 
-pub fn start_ipc_server<F, E>(incoming_targets: Arc<Mutex<Vec<PathBuf>>>, on_wake: F, on_exit: E)
-where
+pub fn start_ipc_server<F, E>(
+    listener: TcpListener,
+    incoming_targets: Arc<Mutex<Vec<PathBuf>>>,
+    on_wake: F,
+    on_exit: E,
+) where
     F: Fn() + Send + 'static,
     E: Fn() + Send + 'static,
 {
-    let Ok(listener) = TcpListener::bind(IPC_ADDR) else {
-        return;
-    };
-
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let reader = BufReader::new(stream);
