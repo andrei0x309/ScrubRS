@@ -3,6 +3,8 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+
 
 use crate::constants::IPC_ADDR;
 
@@ -10,6 +12,9 @@ pub fn try_forward_to_existing(paths: &[PathBuf]) -> bool {
     let Ok(mut stream) = TcpStream::connect(IPC_ADDR) else {
         return false;
     };
+    unsafe {
+        AllowSetForegroundWindow(ASFW_ANY);
+    }
     for p in paths {
         let _ = writeln!(stream, "{}", p.display());
     }

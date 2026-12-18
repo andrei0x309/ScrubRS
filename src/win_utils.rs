@@ -1,8 +1,10 @@
 use eframe::egui;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, SW_HIDE,
+    SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 
 static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -24,13 +26,31 @@ pub fn hide_main_window() {
 
 pub fn show_main_window() {
     let raw = MAIN_HWND.load(Ordering::SeqCst);
-    if raw != 0 {
-        IS_HIDDEN.store(false, Ordering::SeqCst);
-        let hwnd = raw as HWND;
-        unsafe {
-            ShowWindow(hwnd, SW_SHOW);
-            ShowWindow(hwnd, SW_RESTORE);
-            SetForegroundWindow(hwnd);
+    if raw == 0 {
+        return;
+    }
+
+    IS_HIDDEN.store(false, Ordering::SeqCst);
+    let hwnd = raw as HWND;
+
+    unsafe {
+        let fg_hwnd = GetForegroundWindow();
+        let fg_thread = if !fg_hwnd.is_null() {
+            GetWindowThreadProcessId(fg_hwnd, std::ptr::null_mut())
+        } else {
+            0
+        };
+        let cur_thread = GetCurrentThreadId();
+        let attached = fg_thread != 0 && fg_thread != cur_thread
+            && AttachThreadInput(cur_thread, fg_thread, 1) != 0;
+
+        ShowWindow(hwnd, SW_SHOW);
+        ShowWindow(hwnd, SW_RESTORE);
+        BringWindowToTop(hwnd);
+        SetForegroundWindow(hwnd);
+
+        if attached {
+            AttachThreadInput(cur_thread, fg_thread, 0);
         }
     }
 }
