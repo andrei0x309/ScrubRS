@@ -67,12 +67,8 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
-  // Ask running ScrubRS instance to exit cleanly via IPC, falling back to instant termination
-  Exec('powershell.exe',
-    '-NoProfile -WindowStyle Hidden -Command "try { $c = New-Object Net.Sockets.TcpClient(''127.0.0.1'', 49152); $w = New-Object IO.StreamWriter($c.GetStream()); $w.WriteLine(''EXIT''); $w.Flush(); $c.Close() } catch {}"',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(250);
   Exec('taskkill.exe', '/F /IM ScrubRS.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(150);
   Result := '';
 end;
 

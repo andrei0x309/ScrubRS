@@ -98,7 +98,6 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
                 move || {
                     cancel_flag_ipc.store(true, Ordering::SeqCst);
                     exit_flag_ipc.store(true, Ordering::SeqCst);
-                    show_main_window();
                     ctx_ipc_exit.send_viewport_cmd(egui::ViewportCommand::Close);
                     ctx_ipc_exit.request_repaint();
                 },
@@ -131,7 +130,6 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
                     if should_exit {
                         cancel_flag.store(true, Ordering::SeqCst);
                         exit_flag.store(true, Ordering::SeqCst);
-                        show_main_window();
                         ctx_tray.send_viewport_cmd(egui::ViewportCommand::Close);
                         ctx_tray.request_repaint();
                     }
