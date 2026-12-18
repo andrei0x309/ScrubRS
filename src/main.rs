@@ -83,8 +83,7 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
             let cancel_requested = Arc::new(AtomicBool::new(false));
             let exit_requested = Arc::new(AtomicBool::new(false));
 
-            let ctx_ipc = cc.egui_ctx.clone();
-            let ctx_ipc_exit = cc.egui_ctx.clone();
+            let ctx_ipc = cc.egui_ctx.clone();      
             let exit_flag_ipc = Arc::clone(&exit_requested);
             let cancel_flag_ipc = Arc::clone(&cancel_requested);
 
@@ -98,8 +97,7 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
                 move || {
                     cancel_flag_ipc.store(true, Ordering::SeqCst);
                     exit_flag_ipc.store(true, Ordering::SeqCst);
-                    ctx_ipc_exit.send_viewport_cmd(egui::ViewportCommand::Close);
-                    ctx_ipc_exit.request_repaint();
+                    std::process::exit(0);
                 },
             );
 
@@ -130,8 +128,7 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
                     if should_exit {
                         cancel_flag.store(true, Ordering::SeqCst);
                         exit_flag.store(true, Ordering::SeqCst);
-                        ctx_tray.send_viewport_cmd(egui::ViewportCommand::Close);
-                        ctx_tray.request_repaint();
+                        std::process::exit(0);
                     }
                 }
             });
