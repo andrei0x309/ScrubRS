@@ -69,7 +69,6 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
 
     let options = eframe::NativeOptions {
         viewport,
-        vsync: false,
         hardware_acceleration: eframe::HardwareAcceleration::Preferred,
         ..Default::default()
     };

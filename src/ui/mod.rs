@@ -7,7 +7,7 @@ use crate::constants::CURRENT_VERSION;
 use crate::registry::is_context_menu_installed;
 use crate::ssd::{DetectedDrive, detect_all_drives};
 use crate::updater::{UpdateStatus, check_for_updates};
-use crate::win_utils::{capture_window_handle, hide_main_window};
+use crate::win_utils::{capture_window_handle};
 use eframe::egui;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -47,6 +47,7 @@ pub struct ScrubApp {
     pub update_status: Arc<Mutex<UpdateStatus>>,
     pub detected_drives: Arc<Mutex<Option<Vec<DetectedDrive>>>>,
     pub _tray: Option<TrayIcon>,
+    pub show_requested: Arc<AtomicBool>,
 }
 
 impl ScrubApp {
@@ -89,6 +90,7 @@ impl ScrubApp {
             update_status: Arc::new(Mutex::new(UpdateStatus::Idle)),
             detected_drives: Arc::new(Mutex::new(None)),
             _tray: tray,
+            show_requested: Arc::new(AtomicBool::new(false)),
         };
         app.start_update_check(ctx.clone());
         app.start_drive_scan(ctx);
@@ -151,7 +153,8 @@ impl eframe::App for ScrubApp {
 
         if ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            hide_main_window();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            crate::win_utils::set_window_hidden(true);
         }
 
         let busy = self.is_shredding.load(Ordering::SeqCst);
@@ -176,6 +179,14 @@ impl eframe::App for ScrubApp {
                     self.tab = ActiveTab::Shredder;
                 }
             }
+        }
+
+        if self.show_requested.swap(false, Ordering::SeqCst) {
+            crate::win_utils::set_window_hidden(false);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            crate::win_utils::show_main_window();
         }
 
         if crate::win_utils::is_window_hidden() {

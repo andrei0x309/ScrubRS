@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, SW_HIDE,
+    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
     SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 
@@ -14,14 +14,8 @@ pub fn is_window_hidden() -> bool {
     IS_HIDDEN.load(Ordering::SeqCst)
 }
 
-pub fn hide_main_window() {
-    let raw = MAIN_HWND.load(Ordering::SeqCst);
-    if raw != 0 {
-        IS_HIDDEN.store(true, Ordering::SeqCst);
-        unsafe {
-            ShowWindow(raw as HWND, SW_HIDE);
-        }
-    }
+pub fn set_window_hidden(hidden: bool) {
+    IS_HIDDEN.store(hidden, Ordering::SeqCst);
 }
 
 pub fn show_main_window() {
