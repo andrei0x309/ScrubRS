@@ -14,10 +14,11 @@ ScrubRS securely overwrites file contents, obfuscates file/directory names, and 
   - **3-Pass (DoD 5220.22-M):** Legacy three-pass overwrite standard (`0x00`, `0xFF`, and random bytes).
 - **Name & Folder Obfuscation:** Renames files and directories to random 24-character hex `.tmp` names before unlinking to obscure metadata.
 - **Read-Only Bypass:** Automatically strips Windows read-only attributes from files and folders prior to overwriting and deletion.
+- **Interactive Queue & Size Summary:** Remove individual queued items with per-row `×` buttons and inspect live item counts, recursive file counts, and total data size (`KB` / `MB` / `GB`) calculated asynchronously in the background.
 - **Confirmation Prompt:** Built-in safety confirmation modal before permanent deletion (enabled by default, toggleable in **Options**).
 - **Dual GUI & CLI Modes:** Run interactively via the desktop UI or execute headless batch scrubs directly from PowerShell or Command Prompt.
 - **Windows Explorer Context Menu:** Toggleable **"Scrub with ScrubRS"** right-click entry for files and folders (stored per-user in `HKCU`).
-- **System Tray & Single-Instance IPC:** Minimizes to the system tray when closed and routes new targets from Explorer to the active instance over localhost (`127.0.0.1:49152`).
+- **System Tray & Single-Instance IPC:** Minimizes to the system tray when closed (left-click to restore UI, right-click for menu) and routes new targets from Explorer to the active instance over localhost (`127.0.0.1:49152`).
 - **Automatic SSD Detection & Wear Optimization:**
   - Automatically queries Windows storage properties (`StorageDeviceSeekPenaltyProperty`) to identify `[SSD]` and `[HDD]` drives asynchronously.
   - Converts multi-pass algorithms (`2-Pass` / `DoD 3-Pass`) to a wear-safe **1-Pass (Zeros) + NTFS TRIM** erase on SSDs (toggleable in **Options** or via `--no-ssd-opt` in CLI).
@@ -35,7 +36,7 @@ ScrubRS securely overwrites file contents, obfuscates file/directory names, and 
 
 **Prerequisites:**
 
-- [Rust toolchain](https://rust-lang.org) (`x86_64-pc-windows-msvc`)
+- [Rust toolchain](https://rust-lang.org/tools/install/) (`x86_64-pc-windows-msvc`)
 
 **Commands:**
 
@@ -59,10 +60,10 @@ https://github.com/user-attachments/assets/e8fdf51a-a1f7-4184-a914-5b427ca1c1a9
 
 ### GUI Mode
 
-1. **Queue Targets:** Drag and drop files or folders into the **Shredder** tab, click **+ Add Files / + Add Folder**, or right-click items in Windows Explorer and select **Scrub with ScrubRS**.
+1. **Queue Targets:** Drag and drop files or folders into the **Shredder** tab, click **+ Add Files / + Add Folder**, or right-click items in Windows Explorer and select **Scrub with ScrubRS**. Use the `×` button next to any item to remove it individually, and check the footer summary for total file counts and size.
 2. **Configure Preferences:** Open the **Options** tab to set your default overwrite algorithm, toggle the confirmation prompt, or enable/remove the Explorer context menu.
 3. **Scrub:** Click **Scrub Now** and confirm the prompt to permanently destroy all queued items.
-4. **System Tray:** Closing the window minimizes ScrubRS to the system tray. Right-click the tray icon and choose **Show UI** to restore or **Exit App** to quit completely.
+4. **System Tray:** Closing the window minimizes ScrubRS to the system tray. **Left-click** the tray icon to immediately restore the window, or **right-click** it to choose **Show UI** or **Exit App**.
 
 ### Command-Line (CLI) Mode
 
@@ -97,6 +98,14 @@ ScrubRS.exe -a dod3 -y .\sensitive_folder
 
 ## Release & Packaging
 
-1. Install [Inno Setup 7](https://jrsoftware.org) and the [GitHub CLI](https://github.com).
+1. Install [Inno Setup 7](https://jrsoftware.org/inno-setup/downloads) and the [GitHub CLI](https://cli.github.com/).
 2. Run `cargo release --dry-run` to build `ScrubRS.exe`, `ScrubRS-Setup.exe`, and the portable archive locally.
 3. Run `cargo release` to publish the tagged release on GitHub.
+
+## Changelog
+
+[Changelog](CHANGELOG.md)
+
+## License
+
+[License](LICENSE)
