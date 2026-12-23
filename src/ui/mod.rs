@@ -53,8 +53,9 @@ pub struct ScrubApp {
     pub state: Arc<Mutex<ProgressState>>,
     pub update_status: Arc<Mutex<UpdateStatus>>,
     pub detected_drives: Arc<Mutex<Option<Vec<DetectedDrive>>>>,
-    pub _tray: Option<TrayIcon>,
     pub show_requested: Arc<AtomicBool>,
+    pub _tray: Option<TrayIcon>,
+    pub tray_initialized: bool,
 }
 
 impl ScrubApp {
@@ -64,7 +65,6 @@ impl ScrubApp {
         is_shredding: Arc<AtomicBool>,
         cancel_requested: Arc<AtomicBool>,
         exit_requested: Arc<AtomicBool>,
-        tray: Option<TrayIcon>,
         ctx: egui::Context,
     ) -> Self {
         let saved_cfg: AppConfig = load_config();
@@ -109,8 +109,10 @@ impl ScrubApp {
             })),
             update_status: Arc::new(Mutex::new(UpdateStatus::Idle)),
             detected_drives: Arc::new(Mutex::new(None)),
-            _tray: tray,
             show_requested: Arc::new(AtomicBool::new(false)),
+            _tray: None,
+            tray_initialized: false,
+            
         };
         app.start_update_check(ctx.clone());
         app.start_drive_scan(ctx);
@@ -185,6 +187,43 @@ impl eframe::App for ScrubApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         capture_window_handle();
 
+        if !self.tray_initialized {
+            self.tray_initialized = true;
+            let ctx_tray = ctx.clone();
+            let show_flag = Arc::clone(&self.show_requested);
+            let busy_flag = Arc::clone(&self.is_shredding);
+            let cancel_flag = Arc::clone(&self.cancel_requested);
+            let exit_flag = Arc::clone(&self.exit_requested);
+
+            self._tray = crate::tray::setup_tray(move |action| match action {
+                crate::tray::TrayAction::Show => {
+                    show_flag.store(true, Ordering::SeqCst);
+                    crate::win_utils::show_main_window();
+                    ctx_tray.request_repaint();
+                }
+                crate::tray::TrayAction::Exit => {
+                    let should_exit = if busy_flag.load(Ordering::SeqCst) {
+                        crate::win_utils::show_main_window();
+                        rfd::MessageDialog::new()
+                            .set_level(rfd::MessageLevel::Warning)
+                            .set_title("ScrubRS - Active Process")
+                            .set_description("Files are being shredded. Stop and exit?")
+                            .set_buttons(rfd::MessageButtons::YesNo)
+                            .show()
+                            == rfd::MessageDialogResult::Yes
+                    } else {
+                        true
+                    };
+
+                    if should_exit {
+                        cancel_flag.store(true, Ordering::SeqCst);
+                        exit_flag.store(true, Ordering::SeqCst);
+                        std::process::exit(0);
+                    }
+                }
+            });
+        }
+
         if self.exit_requested.load(Ordering::SeqCst) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
@@ -197,17 +236,6 @@ impl eframe::App for ScrubApp {
         }
 
         let busy = self.is_shredding.load(Ordering::SeqCst);
-
-        if let Ok(mut incoming) = self.incoming_ipc.lock() {
-            if !incoming.is_empty() {
-                for path in incoming.drain(..) {
-                    self.enqueue_target(path, ctx);
-                }
-                if !busy {
-                    self.tab = ActiveTab::Shredder;
-                }
-            }
-        }
 
         if let Ok(mut incoming) = self.incoming_ipc.lock() {
             if !incoming.is_empty() {

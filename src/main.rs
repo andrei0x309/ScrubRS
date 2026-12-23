@@ -14,13 +14,11 @@ mod win_utils;
 
 use eframe::egui;
 use ipc::{start_ipc_server, try_forward_to_existing};
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tray::{TrayAction, setup_tray};
 use ui::ScrubApp;
 use win_utils::{load_window_icon, show_main_window};
 
@@ -82,7 +80,7 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
             let cancel_requested = Arc::new(AtomicBool::new(false));
             let exit_requested = Arc::new(AtomicBool::new(false));
 
-            let ctx_ipc = cc.egui_ctx.clone();      
+            let ctx_ipc = cc.egui_ctx.clone();
             let exit_flag_ipc = Arc::clone(&exit_requested);
             let cancel_flag_ipc = Arc::clone(&cancel_requested);
 
@@ -100,45 +98,12 @@ fn run_gui(initial_targets: Vec<PathBuf>, listener: std::net::TcpListener) -> ef
                 },
             );
 
-            let ctx_tray = cc.egui_ctx.clone();
-            let busy_flag = Arc::clone(&is_shredding);
-            let cancel_flag = Arc::clone(&cancel_requested);
-            let exit_flag = Arc::clone(&exit_requested);
-
-            let tray = setup_tray(move |action| match action {
-                TrayAction::Show => {
-                    show_main_window();
-                    ctx_tray.request_repaint();
-                }
-                TrayAction::Exit => {
-                    let should_exit = if busy_flag.load(Ordering::SeqCst) {
-                        show_main_window();
-                        MessageDialog::new()
-                            .set_level(MessageLevel::Warning)
-                            .set_title("ScrubRS - Active Process")
-                            .set_description("Files are being shredded. Stop and exit?")
-                            .set_buttons(MessageButtons::YesNo)
-                            .show()
-                            == MessageDialogResult::Yes
-                    } else {
-                        true
-                    };
-
-                    if should_exit {
-                        cancel_flag.store(true, Ordering::SeqCst);
-                        exit_flag.store(true, Ordering::SeqCst);
-                        std::process::exit(0);
-                    }
-                }
-            });
-
             Ok(Box::new(ScrubApp::new(
                 initial_targets,
                 incoming_ipc,
                 is_shredding,
                 cancel_requested,
                 exit_requested,
-                tray,
                 cc.egui_ctx.clone(),
             )))
         }),

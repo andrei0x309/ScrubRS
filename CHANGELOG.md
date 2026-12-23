@@ -4,6 +4,7 @@
 
 - Enhance tray icon event handling with left-click support
 - Enhance target queue management with size and file count tracking
+- Update version to 0.3.6 and enhance changelog configuration
 ## [0.3.5] - 2026-12-18
 
 ### 🚀 Features

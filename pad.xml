@@ -19,9 +19,9 @@
   </Company_Info>
   <Program_Info>
     <Program_Name>ScrubRS</Program_Name>
-    <Program_Version>0.2.1</Program_Version>
+    <Program_Version>0.3.6</Program_Version>
     <Program_Release_Month>12</Program_Release_Month>
-    <Program_Release_Day>11</Program_Release_Day>
+    <Program_Release_Day>23</Program_Release_Day>
     <Program_Release_Year>2026</Program_Release_Year>
     <Program_Cost_Dollars>0</Program_Cost_Dollars>
     <Program_Cost_Other_Code>USD</Program_Cost_Other_Code>
@@ -35,9 +35,9 @@
     <Program_Category_Class>System Utilities::File &amp; Disk Management</Program_Category_Class>
     <Program_System_Requirements>Windows 10 or Windows 11 (x64)</Program_System_Requirements>
     <File_Info>
-      <File_Size_Bytes>4400275</File_Size_Bytes>
-      <File_Size_K>4297</File_Size_K>
-      <File_Size_MB>4.20</File_Size_MB>
+      <File_Size_Bytes>4298788</File_Size_Bytes>
+      <File_Size_K>4198</File_Size_K>
+      <File_Size_MB>4.10</File_Size_MB>
     </File_Info>
     <Expire_Info>
       <Has_Expire_Info>N</Has_Expire_Info>
@@ -45,12 +45,12 @@
   </Program_Info>
   <Program_Descriptions>
     <English>
-      <Keywords>file shredder, secure delete, eraser, file wiper, dod 5220.22-m, privacy, rust, windows, ssd trim, nvme</Keywords>
-      <Char_Desc_45>Fast Windows SSD &amp; HDD file shredder.</Char_Desc_45>
-      <Char_Desc_80>Lightweight Windows file shredder with automatic SSD TRIM optimization &amp; CLI.</Char_Desc_80>
-      <Char_Desc_250>ScrubRS is a fast, lightweight Windows file and folder shredder written in Rust. It auto-detects SSDs for wear-safe 1-pass + TRIM erasure, supports 1/2/3-pass overwrites, obfuscates file names, and permanently removes data.</Char_Desc_250>
-      <Char_Desc_450>ScrubRS is a fast, lightweight Windows file and folder shredder built in Rust with egui. It permanently erases sensitive files and directories (bypassing the Windows Recycle Bin) using 1-pass zero, 2-pass random+zero, or 3-pass DoD 5220.22-M overwrite modes, automatically detects SSDs to prevent flash wear via 1-pass zero + NTFS TRIM, randomizes names before deletion, and integrates into Windows Explorer and CLI.</Char_Desc_450>
-      <Char_Desc_2000>ScrubRS is a fast, lightweight Windows file and folder shredder built in Rust with egui. It permanently erases sensitive files and directories (bypassing the Windows Recycle Bin) using 1-pass zero, 2-pass random+zero, or 3-pass DoD 5220.22-M overwrite modes, automatically detects SSDs to prevent flash wear via 1-pass zero + NTFS TRIM, randomizes names before deletion, and integrates into Windows Explorer and CLI. 1-Pass (Zeros), 2-Pass (Random + Zeros), and 3-Pass (DoD 5220.22-M) overwrite algorithms; automatic SSD/NVMe detection with wear-safe 1-pass zeroing, MFT resident-file flushing, and NTFS TRIM release; automatic 24-character hex filename</Char_Desc_2000>
+      <Keywords>file shredder, secure delete, eraser, file wiper, dod 5220.22-m, privacy, rust, windows</Keywords>
+      <Char_Desc_45>Fast Windows file and folder shredder.</Char_Desc_45>
+      <Char_Desc_80>Lightweight Windows file and folder shredder with GUI, CLI, and context menu.</Char_Desc_80>
+      <Char_Desc_250>ScrubRS is a fast, lightweight Windows file and folder shredder written in Rust. It securely overwrites file contents using 1-pass, 2-pass, or 3-pass DoD 5220.22-M algorithms, obfuscates file names, and permanently removes data.</Char_Desc_250>
+      <Char_Desc_450>ScrubRS is a fast, lightweight Windows file and folder shredder built in Rust with egui. It permanently erases sensitive files and directories (bypassing the Windows Recycle Bin) using 1-pass zero, 2-pass random+zero, or 3-pass DoD 5220.22-M overwrite modes, randomizes file/folder names before deletion, strips read-only attributes, and integrates directly into the Windows Explorer right-click menu and CLI.</Char_Desc_450>
+      <Char_Desc_2000>ScrubRS is a free, open-source Windows file and folder shredder written in Rust. Designed for speed and simplicity, ScrubRS permanently destroys sensitive files and folders without sending them to the Windows Recycle Bin. Key features include: 1-Pass (Zeros), 2-Pass (Random + Zeros), and 3-Pass (DoD 5220.22-M) overwrite algorithms; automatic 24-character hex filename and folder obfuscation prior to unlinking; automatic removal of Windows read-only attributes; dual desktop GUI and headless CLI modes; optional Windows Explorer right-click context menu integration; and single-instance system tray support.</Char_Desc_2000>
     </English>
   </Program_Descriptions>
   <Web_Info>
@@ -62,7 +62,7 @@
       <Application_XML_File_URL>https://raw.githubusercontent.com/andrei0x309/ScrubRS/refs/heads/main/pad.xml</Application_XML_File_URL>
     </Application_URLs>
     <Download_URLs>
-      <Primary_Download_URL>https://github.com/andrei0x309/ScrubRS/releases/download/v0.2.1/ScrubRS-Setup.exe</Primary_Download_URL>
+      <Primary_Download_URL>https://github.com/andrei0x309/ScrubRS/releases/download/v0.3.6/ScrubRS-Setup.exe</Primary_Download_URL>
       <Secondary_Download_URL>https://github.com/andrei0x309/ScrubRS/releases</Secondary_Download_URL>
     </Download_URLs>
   </Web_Info>
