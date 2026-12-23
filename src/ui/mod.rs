@@ -28,9 +28,16 @@ pub struct ProgressState {
     pub done: bool,
 }
 
+#[derive(Debug, Clone)]
+pub struct QueuedItem {
+    pub path: PathBuf,
+    pub size_bytes: Option<u64>,
+    pub file_count: Option<usize>,
+}
+
 pub struct ScrubApp {
     pub tab: ActiveTab,
-    pub targets: Arc<Mutex<VecDeque<PathBuf>>>,
+    pub targets: Arc<Mutex<VecDeque<QueuedItem>>>,
     pub incoming_ipc: Arc<Mutex<Vec<PathBuf>>>,
     pub algorithm: Algorithm,
     pub confirm_before_scrub: bool,
@@ -61,6 +68,19 @@ impl ScrubApp {
         ctx: egui::Context,
     ) -> Self {
         let saved_cfg: AppConfig = load_config();
+
+        let initial_items: VecDeque<QueuedItem> = initial_targets
+        .iter()
+        .cloned()
+        .map(|path| QueuedItem {
+            path,
+            size_bytes: None,
+            file_count: None,
+        })
+        .collect();
+
+
+
         let status = if initial_targets.is_empty() {
             "Drag & drop files/folders here or use the buttons above.".to_owned()
         } else {
@@ -69,7 +89,7 @@ impl ScrubApp {
 
         let app = Self {
             tab: ActiveTab::Shredder,
-            targets: Arc::new(Mutex::new(VecDeque::from(initial_targets))),
+            targets: Arc::new(Mutex::new(initial_items)),
             incoming_ipc,
             algorithm: saved_cfg.algorithm,
             confirm_before_scrub: saved_cfg.confirm_before_scrub,
@@ -133,13 +153,32 @@ impl ScrubApp {
         });
     }
 
-    pub fn enqueue_target(&self, path: PathBuf) {
+    pub fn enqueue_target(&self, path: PathBuf, ctx: &egui::Context) {
         if let Ok(mut queue) = self.targets.lock() {
-            if !queue.contains(&path) {
-                queue.push_back(path);
+            if queue.iter().any(|item| item.path == path) {
+                return;
             }
+            queue.push_back(QueuedItem {
+                path: path.clone(),
+                size_bytes: None,
+                file_count: None,
+            });
         }
+
+        let targets_arc = Arc::clone(&self.targets);
+        let ctx_clone = ctx.clone();
+        std::thread::spawn(move || {
+            let (bytes, files) = measure_path_size(&path);
+            if let Ok(mut queue) = targets_arc.lock() {
+                if let Some(entry) = queue.iter_mut().find(|i| i.path == path) {
+                    entry.size_bytes = Some(bytes);
+                    entry.file_count = Some(files);
+                }
+            }
+            ctx_clone.request_repaint();
+        });
     }
+
 }
 
 impl eframe::App for ScrubApp {
@@ -162,7 +201,7 @@ impl eframe::App for ScrubApp {
         if let Ok(mut incoming) = self.incoming_ipc.lock() {
             if !incoming.is_empty() {
                 for path in incoming.drain(..) {
-                    self.enqueue_target(path);
+                    self.enqueue_target(path, ctx);
                 }
                 if !busy {
                     self.tab = ActiveTab::Shredder;
@@ -173,7 +212,7 @@ impl eframe::App for ScrubApp {
         if let Ok(mut incoming) = self.incoming_ipc.lock() {
             if !incoming.is_empty() {
                 for path in incoming.drain(..) {
-                    self.enqueue_target(path);
+                    self.enqueue_target(path, ctx);
                 }
                 if !busy {
                     self.tab = ActiveTab::Shredder;
@@ -198,7 +237,7 @@ impl eframe::App for ScrubApp {
                 for dropped in &i.raw.dropped_files {
                     if let Some(path) = &dropped.path {
                         if path.is_file() || path.is_dir() {
-                            self.enqueue_target(path.clone());
+                            self.enqueue_target(path.clone(), ctx);
                         }
                     }
                 }
@@ -251,4 +290,31 @@ impl eframe::App for ScrubApp {
             }
         });
     }
+}
+
+fn measure_path_size(path: &std::path::Path) -> (u64, usize) {
+    if path.is_file() {
+        let len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        return (len, 1);
+    }
+
+    let mut total_bytes = 0u64;
+    let mut total_files = 0usize;
+    let mut stack = vec![path.to_path_buf()];
+
+    while let Some(dir) = stack.pop() {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if let Ok(meta) = entry.metadata() {
+                    total_bytes = total_bytes.saturating_add(meta.len());
+                    total_files += 1;
+                }
+            }
+        }
+    }
+
+    (total_bytes, total_files)
 }

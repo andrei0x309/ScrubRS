@@ -3,10 +3,47 @@ use crate::ssd::{DriveKind, detect_drive_kind};
 use eframe::egui;
 use std::sync::atomic::Ordering;
 
+fn format_bytes(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    const MB: f64 = KB * 1024.0;
+    const GB: f64 = MB * 1024.0;
+
+    let b = bytes as f64;
+    if b >= GB {
+        format!("{:.2} GB", b / GB)
+    } else if b >= MB {
+        format!("{:.1} MB", b / MB)
+    } else if b >= KB {
+        format!("{:.1} KB", b / KB)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
 pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
-    let item_count: usize = app.targets.lock().map(|q| q.len()).unwrap_or(0);
-    let has_items = item_count > 0;
     let modal_open = app.show_confirm_modal || app.show_cancel_modal;
+
+    let (item_count, total_files, total_bytes, still_measuring) = app
+        .targets
+        .lock()
+        .map(|q| {
+            let mut files = 0usize;
+            let mut bytes = 0u64;
+            let mut measuring = false;
+            for item in q.iter() {
+                match (item.file_count, item.size_bytes) {
+                    (Some(f), Some(b)) => {
+                        files += f;
+                        bytes = bytes.saturating_add(b);
+                    }
+                    _ => measuring = true,
+                }
+            }
+            (q.len(), files, bytes, measuring)
+        })
+        .unwrap_or((0, 0, 0, false));
+
+    let has_items = item_count > 0;
 
     ui.horizontal(|ui| {
         if ui
@@ -15,7 +52,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
         {
             if let Some(picked) = rfd::FileDialog::new().pick_files() {
                 for path in picked {
-                    app.enqueue_target(path);
+                    app.enqueue_target(path, ctx);
                 }
             }
         }
@@ -25,7 +62,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
             .clicked()
         {
             if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-                app.enqueue_target(folder);
+                app.enqueue_target(folder, ctx);
             }
         }
 
@@ -48,25 +85,70 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
 
     ui.separator();
 
+    let mut remove_idx: Option<usize> = None;
+
     egui::ScrollArea::vertical()
-        .max_height(190.0)
+        .max_height(180.0)
         .show(ui, |ui| {
             if let Ok(queue) = app.targets.lock() {
                 if queue.is_empty() {
                     ui.weak("No files or folders queued.");
                 } else {
-                    for path in queue.iter() {
-                        let type_tag = if path.is_dir() { "[DIR]" } else { "[FILE]" };
-                        let drive_badge = detect_drive_kind(path).badge();
-                        if drive_badge.is_empty() {
-                            ui.label(format!("{type_tag} {}", path.display()));
-                        } else {
-                            ui.label(format!("{type_tag} {drive_badge} {}", path.display()));
-                        }
+                    for (idx, item) in queue.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add_enabled(!busy && !modal_open, egui::Button::new("×").small())
+                                .on_hover_text("Remove from queue")
+                                .clicked()
+                            {
+                                remove_idx = Some(idx);
+                            }
+
+                            let type_tag = if item.path.is_dir() { "[DIR]" } else { "[FILE]" };
+                            let drive_badge = detect_drive_kind(&item.path).badge();
+                            let size_tag = match item.size_bytes {
+                                Some(b) => format!(" ({})", format_bytes(b)),
+                                None => " (...)".to_owned(),
+                            };
+
+                            if drive_badge.is_empty() {
+                                ui.label(format!(
+                                    "{type_tag} {}{size_tag}",
+                                    item.path.display()
+                                ));
+                            } else {
+                                ui.label(format!(
+                                    "{type_tag} {drive_badge} {}{size_tag}",
+                                    item.path.display()
+                                ));
+                            }
+                        });
                     }
                 }
             }
         });
+
+    if let Some(idx) = remove_idx {
+        if let Ok(mut queue) = app.targets.lock() {
+            queue.remove(idx);
+        }
+    }
+
+    if has_items {
+        ui.horizontal(|ui| {
+            let size_text = if still_measuring {
+                format!(
+                    "Queued: {item_count} item(s) ({total_files}+ files • calculating size...)"
+                )
+            } else {
+                format!(
+                    "Queued: {item_count} item(s) ({total_files} file(s) • {})",
+                    format_bytes(total_bytes)
+                )
+            };
+            ui.weak(size_text);
+        });
+    }
 
     ui.separator();
 
@@ -169,7 +251,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
             .lock()
             .map(|q| {
                 q.iter()
-                    .filter(|p| detect_drive_kind(p) == DriveKind::Ssd)
+                    .filter(|p| detect_drive_kind(&p.path) == DriveKind::Ssd)
                     .count()
             })
             .unwrap_or(0);
@@ -188,7 +270,8 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
             .show(ctx, |ui| {
                 ui.add_space(4.0);
                 ui.label(format!(
-                    "Permanently scrub {item_count} queued item(s) using {}?",
+                    "Permanently scrub {} queued item(s) using {}?",
+                    app.targets.lock().map(|q| q.len()).unwrap_or(0),
                     app.algorithm.label()
                 ));
 

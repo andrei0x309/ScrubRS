@@ -37,16 +37,22 @@ impl ScrubApp {
                 }
 
                 let next_item = queue_arc.lock().ok().and_then(|mut q| q.pop_front());
-                let Some(item) = next_item else {
+                let Some(queued) = next_item else {
                     break;
                 };
+                let item = queued.path.clone();
 
                 if item.is_dir() {
                     let mut dir_files = Vec::new();
                     collect_dir_contents(&item, &mut dir_files, &mut all_dirs);
                     if let Ok(mut q) = queue_arc.lock() {
                         for f in dir_files.into_iter().rev() {
-                            q.push_front(f);
+                            let len = fs::metadata(&f).map(|m| m.len()).unwrap_or(0);
+                            q.push_front(super::QueuedItem {
+                                path: f,
+                                size_bytes: Some(len),
+                                file_count: Some(1),
+                            });
                         }
                     }
                     continue;
@@ -111,9 +117,8 @@ impl ScrubApp {
                         completed_files += 1;
                     }
                     Err(_) if cancel.load(Ordering::SeqCst) => {
-                        // Put the partially overwritten file back at the front of the queue so it can be resumed later
                         if let Ok(mut q) = queue_arc.lock() {
-                            q.push_front(item);
+                            q.push_front(queued);
                         }
                         break;
                     }
