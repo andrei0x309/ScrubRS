@@ -185,7 +185,9 @@ impl ScrubApp {
 
 impl eframe::App for ScrubApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        capture_window_handle();
+        if !crate::win_utils::is_window_hidden() {
+            capture_window_handle();
+        }
 
         if !self.tray_initialized {
             self.tray_initialized = true;
@@ -257,6 +259,7 @@ impl eframe::App for ScrubApp {
         }
 
         if crate::win_utils::is_window_hidden() {
+            std::thread::sleep(std::time::Duration::from_millis(50));
             return;
         }
 
