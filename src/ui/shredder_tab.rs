@@ -104,7 +104,11 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
                                 remove_idx = Some(idx);
                             }
 
-                            let type_tag = if item.path.is_dir() { "[DIR]" } else { "[FILE]" };
+                            let type_tag = if item.path.is_dir() {
+                                "[DIR]"
+                            } else {
+                                "[FILE]"
+                            };
                             let drive_badge = detect_drive_kind(&item.path).badge();
                             let size_tag = match item.size_bytes {
                                 Some(b) => format!(" ({})", format_bytes(b)),
@@ -112,10 +116,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
                             };
 
                             if drive_badge.is_empty() {
-                                ui.label(format!(
-                                    "{type_tag} {}{size_tag}",
-                                    item.path.display()
-                                ));
+                                ui.label(format!("{type_tag} {}{size_tag}", item.path.display()));
                             } else {
                                 ui.label(format!(
                                     "{type_tag} {drive_badge} {}{size_tag}",
@@ -137,9 +138,7 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
     if has_items {
         ui.horizontal(|ui| {
             let size_text = if still_measuring {
-                format!(
-                    "Queued: {item_count} item(s) ({total_files}+ files • calculating size...)"
-                )
+                format!("Queued: {item_count} item(s) ({total_files}+ files • calculating size...)")
             } else {
                 format!(
                     "Queued: {item_count} item(s) ({total_files} file(s) • {})",

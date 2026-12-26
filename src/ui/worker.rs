@@ -84,7 +84,6 @@ impl ScrubApp {
                     algo,
                     auto_ssd,
                     &cancel,
-
                     |p| {
                         let rem = queue_arc.lock().map(|q| q.len()).unwrap_or(0);
                         let total = completed_files + 1 + rem;

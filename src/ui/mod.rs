@@ -7,7 +7,7 @@ use crate::constants::CURRENT_VERSION;
 use crate::registry::is_context_menu_installed;
 use crate::ssd::{DetectedDrive, detect_all_drives};
 use crate::updater::{UpdateStatus, check_for_updates};
-use crate::win_utils::{capture_window_handle};
+use crate::win_utils::capture_window_handle;
 use eframe::egui;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -56,6 +56,7 @@ pub struct ScrubApp {
     pub show_requested: Arc<AtomicBool>,
     pub _tray: Option<TrayIcon>,
     pub tray_initialized: bool,
+    pub last_taskbar_sync: (crate::win_utils::TaskbarProgressState, u32),
 }
 
 impl ScrubApp {
@@ -70,16 +71,14 @@ impl ScrubApp {
         let saved_cfg: AppConfig = load_config();
 
         let initial_items: VecDeque<QueuedItem> = initial_targets
-        .iter()
-        .cloned()
-        .map(|path| QueuedItem {
-            path,
-            size_bytes: None,
-            file_count: None,
-        })
-        .collect();
-
-
+            .iter()
+            .cloned()
+            .map(|path| QueuedItem {
+                path,
+                size_bytes: None,
+                file_count: None,
+            })
+            .collect();
 
         let status = if initial_targets.is_empty() {
             "Drag & drop files/folders here or use the buttons above.".to_owned()
@@ -112,7 +111,7 @@ impl ScrubApp {
             show_requested: Arc::new(AtomicBool::new(false)),
             _tray: None,
             tray_initialized: false,
-            
+            last_taskbar_sync: (crate::win_utils::TaskbarProgressState::NoProgress, 0),
         };
         app.start_update_check(ctx.clone());
         app.start_drive_scan(ctx);
@@ -180,7 +179,6 @@ impl ScrubApp {
             ctx_clone.request_repaint();
         });
     }
-
 }
 
 impl eframe::App for ScrubApp {
@@ -238,6 +236,36 @@ impl eframe::App for ScrubApp {
         }
 
         let busy = self.is_shredding.load(Ordering::SeqCst);
+
+        let (tb_state, progress_val) = if busy {
+            let p = self.state.lock().map(|s| s.progress).unwrap_or(0.0);
+            let st = if self.pause_requested.load(Ordering::SeqCst) {
+                crate::win_utils::TaskbarProgressState::Paused
+            } else {
+                crate::win_utils::TaskbarProgressState::Normal
+            };
+            (st, p)
+        } else {
+            (crate::win_utils::TaskbarProgressState::NoProgress, 0.0)
+        };
+
+        let pct = (progress_val.clamp(0.0, 1.0) * 100.0).round() as u32;
+        if self.last_taskbar_sync != (tb_state, pct) {
+            self.last_taskbar_sync = (tb_state, pct);
+            crate::win_utils::set_taskbar_progress(tb_state, progress_val);
+            if let Some(tray) = &self._tray {
+                let tip = match tb_state {
+                    crate::win_utils::TaskbarProgressState::Normal => {
+                        format!("ScrubRS — Scrubbing {pct}%")
+                    }
+                    crate::win_utils::TaskbarProgressState::Paused => {
+                        format!("ScrubRS — Paused ({pct}%)")
+                    }
+                    crate::win_utils::TaskbarProgressState::NoProgress => "ScrubRS".to_owned(),
+                };
+                let _ = tray.set_tooltip(Some(&tip));
+            }
+        }
 
         if let Ok(mut incoming) = self.incoming_ipc.lock() {
             if !incoming.is_empty() {

@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 
-
 use crate::constants::IPC_ADDR;
 
 pub fn try_forward_to_existing(paths: &[PathBuf]) -> bool {

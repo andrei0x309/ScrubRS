@@ -42,29 +42,31 @@ where
     let menu_rx = MenuEvent::receiver();
     let tray_rx = TrayIconEvent::receiver();
 
-    thread::spawn(move || loop {
-        while let Ok(event) = menu_rx.try_recv() {
-            if event.id == show_id {
-                on_action(TrayAction::Show);
-            } else if event.id == exit_id {
-                on_action(TrayAction::Exit);
-            }
-        }
-
-        while let Ok(event) = tray_rx.try_recv() {
-            if matches!(
-                event,
-                TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
+    thread::spawn(move || {
+        loop {
+            while let Ok(event) = menu_rx.try_recv() {
+                if event.id == show_id {
+                    on_action(TrayAction::Show);
+                } else if event.id == exit_id {
+                    on_action(TrayAction::Exit);
                 }
-            ) {
-                on_action(TrayAction::Show);
             }
-        }
 
-        thread::sleep(std::time::Duration::from_millis(50));
+            while let Ok(event) = tray_rx.try_recv() {
+                if matches!(
+                    event,
+                    TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    }
+                ) {
+                    on_action(TrayAction::Show);
+                }
+            }
+
+            thread::sleep(std::time::Duration::from_millis(50));
+        }
     });
 
     Some(tray)

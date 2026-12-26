@@ -132,30 +132,39 @@ pub fn run(args: &[String]) -> ExitCode {
 
         let _ = io::stdout().flush();
         let never_pause = AtomicBool::new(false);
-        let res = shred_file(file, algo, auto_ssd, &cancel, |p| {
-            let pct = (p.fraction * 100.0).round() as u32;
-            let metrics = if p.flushing {
-                format!("{pct}% • flushing...")
-            } else if p.speed_mbps > 0.1 {
-                format!("{pct}% • {:.1} MB/s", p.speed_mbps)
-            } else {
-                format!("{pct}%")
-            };
+        let res = shred_file(
+            file,
+            algo,
+            auto_ssd,
+            &cancel,
+            |p| {
+                let pct = (p.fraction * 100.0).round() as u32;
+                let metrics = if p.flushing {
+                    format!("{pct}% • flushing...")
+                } else if p.speed_mbps > 0.1 {
+                    format!("{pct}% • {:.1} MB/s", p.speed_mbps)
+                } else {
+                    format!("{pct}%")
+                };
 
-            let (effective_algo, drive_kind) = resolve_effective_algorithm(file, algo, auto_ssd);
-            let ssd_note = if drive_kind == crate::ssd::DriveKind::Ssd && effective_algo != algo {
-                " [SSD -> 1-Pass]"
-            } else {
-                ""
-            };
-            print!(
-                "\x1b[2K\r[{}/{}] Scrubbing {name}{ssd_note}... {metrics}",
-                idx + 1,
-                total_files
-            );
+                let (effective_algo, drive_kind) =
+                    resolve_effective_algorithm(file, algo, auto_ssd);
+                let ssd_note = if drive_kind == crate::ssd::DriveKind::Ssd && effective_algo != algo
+                {
+                    " [SSD -> 1-Pass]"
+                } else {
+                    ""
+                };
+                print!(
+                    "\x1b[2K\r[{}/{}] Scrubbing {name}{ssd_note}... {metrics}",
+                    idx + 1,
+                    total_files
+                );
 
-            let _ = io::stdout().flush();
-        }, &never_pause);
+                let _ = io::stdout().flush();
+            },
+            &never_pause,
+        );
 
         match res {
             Ok(_) => println!(
