@@ -33,7 +33,17 @@ pub fn tag_exists(tag: &str) -> Result<bool, String> {
 
 pub fn commit_version_bump(tag: &str) -> Result<(), String> {
     run_cmd("cargo", &["generate-lockfile"])?;
-    run_cmd("git", &["add", "Cargo.toml", "Cargo.lock", "installer.iss"])?;
+    run_cmd(
+        "git",
+        &[
+            "add",
+            "Cargo.toml",
+            "Cargo.lock",
+            "installer.iss",
+            "CHANGELOG.md",
+            "pad.xml",
+        ],
+    )?;
     run_cmd("git", &["commit", "-m", &format!("Release {tag}")])
 }
 
