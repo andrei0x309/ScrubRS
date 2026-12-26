@@ -1,3 +1,9 @@
+## [0.4.2] - 2026-12-26
+
+### 🚀 Features
+
+- Update pad.xml file size information and improve window visibility handling in UI
+- Update version to 0.4.2 in installer and pad.xml files
 ## [0.4.1] - 2026-12-26
 
 ### 🚀 Features
