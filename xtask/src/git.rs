@@ -44,7 +44,16 @@ pub fn commit_version_bump(tag: &str) -> Result<(), String> {
             "pad.xml",
         ],
     )?;
-    run_cmd("git", &["commit", "-m", &format!("Release {tag}")])
+
+    let status = Command::new("git")
+        .args(["diff", "--cached", "--quiet"])
+        .status()
+        .map_err(|e| format!("Failed to check staged git diff: {e}"))?;
+
+    if !status.success() {
+        run_cmd("git", &["commit", "-m", &format!("Release {tag}")])?;
+    }
+    Ok(())
 }
 
 pub fn tag_and_push(tag: &str) -> Result<(), String> {

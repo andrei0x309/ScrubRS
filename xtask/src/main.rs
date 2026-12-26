@@ -102,11 +102,9 @@ fn run_release(dry_run: bool, bump: Option<BumpKind>) -> Result<(), String> {
         ));
     }
 
-    if bump.is_some() {
-        package::run_cmd("git-cliff", &["-o", "CHANGELOG.md", "--tag", &tag])?;
-        pad::generate_pad_xml()?;
-        git::commit_version_bump(&tag)?;
-    }
+    package::run_cmd("git-cliff", &["-o", "CHANGELOG.md", "--tag", &tag])?;
+    pad::generate_pad_xml()?;
+    git::commit_version_bump(&tag)?;
 
     git::tag_and_push(&tag)?;
     println!(
