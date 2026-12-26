@@ -90,7 +90,9 @@ fn run_release(dry_run: bool, bump: Option<BumpKind>) -> Result<(), String> {
     version::sync_installer_version(&version)?;
 
     if dry_run {
-        return package::build_local_artifacts(&tag);
+        package::build_local_artifacts(&tag)?;
+        pad::generate_pad_xml()?;
+        return Ok(());
     }
 
     println!("==> Preparing GitHub Actions release for {tag}");
@@ -101,6 +103,8 @@ fn run_release(dry_run: bool, bump: Option<BumpKind>) -> Result<(), String> {
     }
 
     if bump.is_some() {
+        package::run_cmd("git-cliff", &["-o", "CHANGELOG.md", "--tag", &tag])?;
+        pad::generate_pad_xml()?;
         git::commit_version_bump(&tag)?;
     }
 
