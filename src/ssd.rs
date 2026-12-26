@@ -266,14 +266,6 @@ fn query_seek_penalty(drive_letter: char) -> DriveKind {
             }
         }
 
-        // Fallback: Removable flash media (USB thumb drives / SD cards)
-        let root_path = format!(r"{drive_letter}:\");
-        let wide_root: Vec<u16> = root_path.encode_utf16().chain(std::iter::once(0)).collect();
-
-        if GetDriveTypeW(wide_root.as_ptr()) == DRIVE_REMOVABLE {
-            return DriveKind::Ssd;
-        }
-
         // Final fallback: Classify removable flash media as SSD, and fixed non-reporting disks (e.g. older SATA HDDs) as HDD
         let root_path = format!(r"{drive_letter}:\");
         let wide_root: Vec<u16> = root_path.encode_utf16().chain(std::iter::once(0)).collect();
