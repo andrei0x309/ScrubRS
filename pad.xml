@@ -19,9 +19,9 @@
   </Company_Info>
   <Program_Info>
     <Program_Name>ScrubRS</Program_Name>
-    <Program_Version>0.3.6</Program_Version>
+    <Program_Version>0.4.1</Program_Version>
     <Program_Release_Month>12</Program_Release_Month>
-    <Program_Release_Day>23</Program_Release_Day>
+    <Program_Release_Day>26</Program_Release_Day>
     <Program_Release_Year>2026</Program_Release_Year>
     <Program_Cost_Dollars>0</Program_Cost_Dollars>
     <Program_Cost_Other_Code>USD</Program_Cost_Other_Code>
@@ -35,8 +35,8 @@
     <Program_Category_Class>System Utilities::File &amp; Disk Management</Program_Category_Class>
     <Program_System_Requirements>Windows 10 or Windows 11 (x64)</Program_System_Requirements>
     <File_Info>
-      <File_Size_Bytes>4298788</File_Size_Bytes>
-      <File_Size_K>4198</File_Size_K>
+      <File_Size_Bytes>4300461</File_Size_Bytes>
+      <File_Size_K>4199</File_Size_K>
       <File_Size_MB>4.10</File_Size_MB>
     </File_Info>
     <Expire_Info>
@@ -62,7 +62,7 @@
       <Application_XML_File_URL>https://raw.githubusercontent.com/andrei0x309/ScrubRS/refs/heads/main/pad.xml</Application_XML_File_URL>
     </Application_URLs>
     <Download_URLs>
-      <Primary_Download_URL>https://github.com/andrei0x309/ScrubRS/releases/download/v0.3.6/ScrubRS-Setup.exe</Primary_Download_URL>
+      <Primary_Download_URL>https://github.com/andrei0x309/ScrubRS/releases/download/v0.4.1/ScrubRS-Setup.exe</Primary_Download_URL>
       <Secondary_Download_URL>https://github.com/andrei0x309/ScrubRS/releases</Secondary_Download_URL>
     </Download_URLs>
   </Web_Info>

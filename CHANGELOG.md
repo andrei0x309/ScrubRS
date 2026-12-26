@@ -1,10 +1,25 @@
-## [unreleased]
+## [0.4.1] - 2026-12-26
+
+### 🚀 Features
+
+- Improve window handling by checking visibility before capturing and adding delay for hidden state
+- Enhance taskbar progress management and improve window handling
+- Enhance release process by ensuring pad XML generation during dry run and version bump
+- Include CHANGELOG.md and pad.xml in version bump commit
+- Update version to 0.4.1 in Cargo files and add cleanup workflow for old releases
+- Update version to 0.4.1 and enhance release process with conditional commit
+
+### 🚜 Refactor
+
+- Remove unnecessary fallback for removable flash media in drive type query
+## [0.3.6] - 2026-12-23
 
 ### 🚀 Features
 
 - Enhance tray icon event handling with left-click support
 - Enhance target queue management with size and file count tracking
 - Update version to 0.3.6 and enhance changelog configuration
+- Update version to 0.3.6, enhance changelog, and improve tray icon handling
 ## [0.3.5] - 2026-12-18
 
 ### 🚀 Features
