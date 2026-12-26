@@ -231,7 +231,10 @@ impl eframe::App for ScrubApp {
 
         if ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            if ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                crate::win_utils::hide_main_window();
+            }
             crate::win_utils::set_window_hidden(true);
         }
 
@@ -279,11 +282,10 @@ impl eframe::App for ScrubApp {
         }
 
         if self.show_requested.swap(false, Ordering::SeqCst) {
-            crate::win_utils::set_window_hidden(false);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            crate::win_utils::show_main_window();
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-            crate::win_utils::show_main_window();
+            ctx.request_repaint();
         }
 
         if crate::win_utils::is_window_hidden() {

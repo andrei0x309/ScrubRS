@@ -7,8 +7,8 @@ use windows_sys::Win32::System::Com::{
 };
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, SW_RESTORE,
-    SW_SHOW, SetForegroundWindow, ShowWindow,
+    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
+    SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 use windows_sys::core::{GUID, HRESULT};
 
@@ -105,6 +105,16 @@ pub fn load_window_icon() -> Option<egui::IconData> {
         width,
         height,
     })
+}
+
+pub fn hide_main_window() {
+    IS_HIDDEN.store(true, Ordering::SeqCst);
+    let raw = MAIN_HWND.load(Ordering::SeqCst);
+    if raw != 0 {
+        unsafe {
+            ShowWindow(raw as HWND, SW_HIDE);
+        }
+    }
 }
 
 pub fn set_taskbar_progress(state: TaskbarProgressState, fraction: f32) {
