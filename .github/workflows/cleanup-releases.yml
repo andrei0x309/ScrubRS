@@ -1,0 +1,30 @@
+name: Cleanup Old Releases
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prune-releases:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete releases and tags older than the latest 6
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tags=$(gh release list --repo "$REPO" --limit 100 --json tagName,isDraft --jq '[.[] | select(.isDraft == false) | .tagName][6:][]')
+
+          if [ -z "$tags" ]; then
+            echo "6 or fewer published releases exist; nothing to clean up."
+            exit 0
+          fi
+
+          for tag in $tags; do
+            echo "Deleting old release and tag: $tag"
+            gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag
+          done
