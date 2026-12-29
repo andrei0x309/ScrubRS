@@ -103,6 +103,24 @@ ScrubRS.exe -a dod3 -y .\sensitive_folder
 2. Run `cargo release --dry-run` to build `ScrubRS.exe`, `ScrubRS-Setup.exe`, `ScrubRS-vX.Y.Z-x86_64.msi`, and the portable archive locally.
 3. Run `cargo release` to publish the tagged release on GitHub.
 
+<!--
+
+## Package Managers
+
+### Cargo (crates.io)
+
+```powershell
+cargo install ScrubRS
+```
+
+### WinGet
+
+```powershell
+winget install andrei0x309.ScrubRS
+```
+
+-->
+
 ## Changelog
 
 [Changelog](CHANGELOG.md)
