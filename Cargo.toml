@@ -17,6 +17,7 @@ exclude = [
     "cliff.toml",
     ".github/*",
     ".vscode/*",
+    "wix/*"
 ]
 
 [package.metadata.docs.rs]
