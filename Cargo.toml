@@ -10,6 +10,18 @@ readme = "README.md"
 keywords = ["shredder", "file-shredder", "windows", "egui", "cli"]
 categories = ["command-line-utilities", "filesystem"]
 authors = ["Andrei O. (andrei0x309) <andrei@flashsoft.eu>"]
+exclude = [
+    "assets/screenshots/*",
+    "*.iss",
+    "pad.xml",
+    "cliff.toml",
+    ".github/*",
+    ".vscode/*",
+]
+
+[package.metadata.docs.rs]
+default-target = "x86_64-pc-windows-msvc"
+targets = ["x86_64-pc-windows-msvc"]
 
 [package.metadata.release]
 pre-release-hooks = ["git-cliff -o CHANGELOG.md --tag {{version}}"]
