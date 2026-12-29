@@ -20,7 +20,8 @@ pub fn build_local_artifacts(tag: &str) -> Result<(), String> {
     }
 
     let msi_path = format!("target/installer/ScrubRS-{tag}-x86_64.msi");
-    build_msi(&msi_path)?;
+    let version = tag.trim_start_matches('v');
+    build_msi(&msi_path, version)?;
 
     let portable_zip = format!("target/installer/ScrubRS-{tag}-windows-x64-portable.zip");
     create_portable_zip(&portable_zip)?;
@@ -34,23 +35,29 @@ pub fn build_local_artifacts(tag: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn build_msi(dest_msi: &str) -> Result<(), String> {
+fn build_msi(dest_msi: &str, version: &str) -> Result<(), String> {
     println!("==> Packaging MSI installer: {dest_msi}");
     let dest_path = Path::new(dest_msi);
     if dest_path.exists() {
-        fs::remove_file(dest_path)
-            .map_err(|e| format!("Failed to remove existing MSI: {e}"))?;
+        fs::remove_file(dest_path).map_err(|e| format!("Failed to remove existing MSI: {e}"))?;
     }
 
     run_cmd(
-        "cargo",
+        "wix",
         &[
-            "wix",
-            "--package",
-            "ScrubRS",
-            "--no-build",
-            "--nocapture",
-            "--output",
+            "build",
+            "-acceptEula",
+            "wix7",
+            "wix/main.wxs",
+            "-arch",
+            "x64",
+            "-ext",
+            "WixToolset.UI.wixext",
+            "-d",
+            &format!("Version={version}"),
+            "-d",
+            "CargoTargetBinDir=target\\release",
+            "-o",
             dest_msi,
         ],
     )?;

@@ -37,17 +37,21 @@ jobs:
       - name: Compile Inno Setup installer
         run: iscc installer.iss
 
-      - name: Install cargo-wix & build MSI installer
+      - name: Build MSI installer with WiX
         shell: pwsh
         run: |
-          cargo install cargo-wix
+          dotnet tool install --global wix
+          wix eula accept wix7
+          wix extension add -g WixToolset.UI.wixext
           $tag = "${{ github.ref_name }}"
           if (-not $tag.StartsWith("v")) { $tag = "v0.4.2" }
+          $ver = $tag.TrimStart("v")
           $msiPath = "target\installer\ScrubRS-$tag-x86_64.msi"
-          cargo wix --package ScrubRS --no-build --nocapture --output $msiPath
+          wix build wix/main.wxs -arch x64 -ext WixToolset.UI.wixext -d "Version=$ver" -d "CargoTargetBinDir=target\release" -o $msiPath
           if (-not (Test-Path $msiPath)) {
               throw "MSI installer was not created at $msiPath"
           }
+  
 
       - name: Create portable ZIP archive
         shell: pwsh

@@ -7,8 +7,8 @@ use windows_sys::Win32::System::Com::{
 };
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
-    SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    BringWindowToTop, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, SW_HIDE,
+    SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 use windows_sys::core::{GUID, HRESULT};
 

@@ -1,197 +1,115 @@
-<?xml version='1.0' encoding='windows-1252'?>
-<?if $(sys.BUILDARCH) = x64 or $(sys.BUILDARCH) = arm64 ?>
-    <?define PlatformProgramFilesFolder = "ProgramFiles64Folder" ?>
-<?else ?>
-    <?define PlatformProgramFilesFolder = "ProgramFilesFolder" ?>
-<?endif ?>
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
 
-<Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
+    <Package Name="ScrubRS" UpgradeCode="D4A600C0-A7AC-4E4D-B9FD-A312D3281DE3" Manufacturer="andrei0x309" Language="1033" Codepage="1252" Version="$(var.Version)" InstallerVersion="450">
+        <SummaryInformation Keywords="Installer" Description="A fast, lightweight Windows file and folder shredder with GUI and CLI modes." Manufacturer="andrei0x309" />
 
-    <Product
-        Id='*'
-        Name='ScrubRS'
-        UpgradeCode='D4A600C0-A7AC-4E4D-B9FD-A312D3281DE3'
-        Manufacturer='andrei0x309'
-        Language='1033'
-        Codepage='1252'
-        Version='$(var.Version)'>
+        <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of [ProductName] is already installed. Setup will now exit." />
 
-        <Package Id='*'
-            Keywords='Installer'
-            Description='A fast, lightweight Windows file and folder shredder with GUI and CLI modes.'
-            Manufacturer='andrei0x309'
-            InstallerVersion='450'
-            Languages='1033'
-            Compressed='yes'
-            InstallScope='perMachine'
-            SummaryCodepage='1252'
-            />
+        <Media Id="1" Cabinet="media1.cab" EmbedCab="yes" DiskPrompt="CD-ROM #1" />
+        <Property Id="DiskPrompt" Value="ScrubRS Installation" />
 
-        <MajorUpgrade
-            Schedule='afterInstallInitialize'
-            DowngradeErrorMessage='A newer version of [ProductName] is already installed. Setup will now exit.'/>
+        <StandardDirectory Id="ProgramFiles6432Folder">
+            <Directory Id="APPLICATIONFOLDER" Name="ScrubRS">
+                <Component Id="binary0">
+                    <File Id="exe0" Name="ScrubRS.exe" DiskId="1" Source="$(var.CargoTargetBinDir)\ScrubRS.exe" KeyPath="yes" />
+                </Component>
 
-        <Media Id='1' Cabinet='media1.cab' EmbedCab='yes' DiskPrompt='CD-ROM #1'/>
-        <Property Id='DiskPrompt' Value='ScrubRS Installation'/>
+                <!-- Optional: Add to System PATH -->
+                <Component Id="Path" Guid="F239105C-2406-4A67-BFE3-00665C9F187F" KeyPath="yes">
+                    <Environment Id="PATH" Name="PATH" Value="[APPLICATIONFOLDER]" Permanent="no" Part="last" Action="set" System="yes" />
+                </Component>
 
-        <Directory Id='TARGETDIR' Name='SourceDir'>
-            <Directory Id='$(var.PlatformProgramFilesFolder)' Name='PFiles'>
-                <Directory Id='APPLICATIONFOLDER' Name='ScrubRS'>
-                    <Component Id='binary0' Guid='*'>
-                        <File
-                            Id='exe0'
-                            Name='ScrubRS.exe'
-                            DiskId='1'
-                            Source='$(var.CargoTargetBinDir)\ScrubRS.exe'
-                            KeyPath='yes'/>
-                    </Component>
-
-                    <!-- Optional: Add to System PATH -->
-                    <Component Id='Path' Guid='F239105C-2406-4A67-BFE3-00665C9F187F' KeyPath='yes'>
-                        <Environment
-                            Id='PATH'
-                            Name='PATH'
-                            Value='[APPLICATIONFOLDER]'
-                            Permanent='no'
-                            Part='last'
-                            Action='set'
-                            System='yes'/>
-                    </Component>
-
-                    <!-- Optional: Install-time Explorer Context Menu (matches src/registry.rs) -->
-                    <Component Id='ContextMenuInstall' Guid='9F3B82A1-4D19-4C8E-A712-6B50E1D4C309'>
-                        <RegistryKey Root='HKCU' Key='Software\Classes\*\shell\ScrubRS' ForceCreateOnInstall='yes' ForceDeleteOnUninstall='yes'>
-                            <RegistryValue Type='string' Value='Scrub with ScrubRS' KeyPath='yes'/>
-                            <RegistryValue Name='Icon' Type='string' Value='[APPLICATIONFOLDER]ScrubRS.exe'/>
-                            <RegistryValue Name='MultiSelectModel' Type='string' Value='Player'/>
-                            <RegistryKey Key='command'>
-                                <RegistryValue Type='string' Value='"[APPLICATIONFOLDER]ScrubRS.exe" "%1"'/>
-                            </RegistryKey>
+                <!-- Optional: Install-time Explorer Context Menu (matches src/registry.rs) -->
+                <Component Id="ContextMenuInstall" Guid="9F3B82A1-4D19-4C8E-A712-6B50E1D4C309">
+                    <RegistryKey Root="HKCU" Key="Software\Classes\*\shell\ScrubRS" ForceCreateOnInstall="yes" ForceDeleteOnUninstall="yes">
+                        <RegistryValue Type="string" Value="Scrub with ScrubRS" KeyPath="yes" />
+                        <RegistryValue Name="Icon" Type="string" Value="[APPLICATIONFOLDER]ScrubRS.exe" />
+                        <RegistryValue Name="MultiSelectModel" Type="string" Value="Player" />
+                        <RegistryKey Key="command">
+                            <RegistryValue Type="string" Value="&quot;[APPLICATIONFOLDER]ScrubRS.exe&quot; &quot;%1&quot;" />
                         </RegistryKey>
+                    </RegistryKey>
 
-                        <RegistryKey Root='HKCU' Key='Software\Classes\Directory\shell\ScrubRS' ForceCreateOnInstall='yes' ForceDeleteOnUninstall='yes'>
-                            <RegistryValue Type='string' Value='Scrub with ScrubRS'/>
-                            <RegistryValue Name='Icon' Type='string' Value='[APPLICATIONFOLDER]ScrubRS.exe'/>
-                            <RegistryValue Name='MultiSelectModel' Type='string' Value='Player'/>
-                            <RegistryKey Key='command'>
-                                <RegistryValue Type='string' Value='"[APPLICATIONFOLDER]ScrubRS.exe" "%1"'/>
-                            </RegistryKey>
+                    <RegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\ScrubRS" ForceCreateOnInstall="yes" ForceDeleteOnUninstall="yes">
+                        <RegistryValue Type="string" Value="Scrub with ScrubRS" />
+                        <RegistryValue Name="Icon" Type="string" Value="[APPLICATIONFOLDER]ScrubRS.exe" />
+                        <RegistryValue Name="MultiSelectModel" Type="string" Value="Player" />
+                        <RegistryKey Key="command">
+                            <RegistryValue Type="string" Value="&quot;[APPLICATIONFOLDER]ScrubRS.exe&quot; &quot;%1&quot;" />
                         </RegistryKey>
-                    </Component>
+                    </RegistryKey>
+                </Component>
 
-                    <!-- Always-On Uninstall Cleanup (HKCU Context Menu + %APPDATA%\ScrubRS) -->
-                    <Component Id='UninstallCleanup' Guid='8A4C2E91-5B73-4D12-9F04-7E31A6C8B210'>
-                        <RegistryValue
-                            Root='HKCU'
-                            Key='Software\ScrubRS\Installer'
-                            Name='Installed'
-                            Type='integer'
-                            Value='1'
-                            KeyPath='yes'/>
-                        <RemoveRegistryKey Root='HKCU' Key='Software\Classes\*\shell\ScrubRS' Action='removeOnUninstall'/>
-                        <RemoveRegistryKey Root='HKCU' Key='Software\Classes\Directory\shell\ScrubRS' Action='removeOnUninstall'/>
-                        <RemoveFile Id='RemoveAppDataFiles' Directory='AppDataScrubRSFolder' Name='*.*' On='uninstall'/>
-                        <RemoveFolder Id='RemoveAppDataFolder' Directory='AppDataScrubRSFolder' On='uninstall'/>
-                    </Component>
-                </Directory>
+                <!-- Always-On Uninstall Cleanup (HKCU Context Menu + %APPDATA%\ScrubRS) -->
+                <Component Id="UninstallCleanup" Guid="8A4C2E91-5B73-4D12-9F04-7E31A6C8B210">
+                    <RegistryValue Root="HKCU" Key="Software\ScrubRS\Installer" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+                    <RemoveRegistryKey Root="HKCU" Key="Software\Classes\*\shell\ScrubRS" Action="removeOnUninstall" />
+                    <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\ScrubRS" Action="removeOnUninstall" />
+                    <RemoveFile Id="RemoveAppDataFiles" Directory="AppDataScrubRSFolder" Name="*.*" On="uninstall" />
+                    <RemoveFolder Id="RemoveAppDataFolder" Directory="AppDataScrubRSFolder" On="uninstall" />
+                </Component>
             </Directory>
+        </StandardDirectory>
 
-            <!-- Start Menu Folder -->
-            <Directory Id='ProgramMenuFolder'>
-                <Directory Id='ApplicationProgramsFolder' Name='ScrubRS'/>
+        <!-- Start Menu Folder & Shortcut -->
+        <StandardDirectory Id="ProgramMenuFolder">
+            <Directory Id="ApplicationProgramsFolder" Name="ScrubRS">
+                <Component Id="ApplicationShortcut" Guid="3E9B71D4-1C82-4A95-8F60-2D49E0B7C531">
+                    <Shortcut Id="ApplicationStartMenuShortcut" Name="ScrubRS" Description="Fast Windows file and folder shredder" Target="[APPLICATIONFOLDER]ScrubRS.exe" WorkingDirectory="APPLICATIONFOLDER" />
+                    <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
+                    <RegistryValue Root="HKCU" Key="Software\ScrubRS\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+                </Component>
             </Directory>
-
-            <!-- Desktop Folder -->
-            <Directory Id='DesktopFolder'/>
-
-            <!-- %APPDATA%\ScrubRS (for uninstall cleanup) -->
-            <Directory Id='AppDataFolder'>
-                <Directory Id='AppDataScrubRSFolder' Name='ScrubRS'/>
-            </Directory>
-        </Directory>
-
-        <!-- Start Menu Shortcut -->
-        <DirectoryRef Id='ApplicationProgramsFolder'>
-            <Component Id='ApplicationShortcut' Guid='3E9B71D4-1C82-4A95-8F60-2D49E0B7C531'>
-                <Shortcut Id='ApplicationStartMenuShortcut'
-                    Name='ScrubRS'
-                    Description='Fast Windows file and folder shredder'
-                    Target='[APPLICATIONFOLDER]ScrubRS.exe'
-                    WorkingDirectory='APPLICATIONFOLDER'/>
-                <RemoveFolder Id='CleanUpShortCut' Directory='ApplicationProgramsFolder' On='uninstall'/>
-                <RegistryValue Root='HKCU' Key='Software\ScrubRS\Installer' Name='StartMenuShortcut' Type='integer' Value='1' KeyPath='yes'/>
-            </Component>
-        </DirectoryRef>
+        </StandardDirectory>
 
         <!-- Optional: Desktop Shortcut -->
-        <DirectoryRef Id='DesktopFolder'>
-            <Component Id='DesktopShortcut' Guid='7C1D48E2-9A05-4B63-8E21-5F94A2C7D814'>
-                <Shortcut Id='ApplicationDesktopShortcut'
-                    Name='ScrubRS'
-                    Description='Fast Windows file and folder shredder'
-                    Target='[APPLICATIONFOLDER]ScrubRS.exe'
-                    WorkingDirectory='APPLICATIONFOLDER'/>
-                <RegistryValue Root='HKCU' Key='Software\ScrubRS\Installer' Name='DesktopShortcut' Type='integer' Value='1' KeyPath='yes'/>
+        <StandardDirectory Id="DesktopFolder">
+            <Component Id="DesktopShortcut" Guid="7C1D48E2-9A05-4B63-8E21-5F94A2C7D814">
+                <Shortcut Id="ApplicationDesktopShortcut" Name="ScrubRS" Description="Fast Windows file and folder shredder" Target="[APPLICATIONFOLDER]ScrubRS.exe" WorkingDirectory="APPLICATIONFOLDER" />
+                <RegistryValue Root="HKCU" Key="Software\ScrubRS\Installer" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
             </Component>
-        </DirectoryRef>
+        </StandardDirectory>
+
+        <!-- %APPDATA%\ScrubRS (for uninstall cleanup) -->
+        <StandardDirectory Id="AppDataFolder">
+            <Directory Id="AppDataScrubRSFolder" Name="ScrubRS" />
+        </StandardDirectory>
 
         <!-- Feature Tree (replaces Inno Setup [Tasks]) -->
-        <Feature
-            Id='Binaries'
-            Title='ScrubRS Application'
-            Description='Installs ScrubRS and Start Menu shortcut.'
-            Level='1'
-            ConfigurableDirectory='APPLICATIONFOLDER'
-            AllowAdvertise='no'
-            Display='expand'
-            Absent='disallow'>
-            <ComponentRef Id='binary0'/>
-            <ComponentRef Id='ApplicationShortcut'/>
-            <ComponentRef Id='UninstallCleanup'/>
+        <Feature Id="Binaries" Title="ScrubRS Application" Description="Installs ScrubRS and Start Menu shortcut." Level="1" ConfigurableDirectory="APPLICATIONFOLDER" AllowAdvertise="no" Display="expand" AllowAbsent="no">
+            <ComponentRef Id="binary0" />
+            <ComponentRef Id="ApplicationShortcut" />
+            <ComponentRef Id="UninstallCleanup" />
 
-            <Feature
-                Id='ContextMenuFeature'
-                Title='Explorer Context Menu'
-                Description="Add 'Scrub with ScrubRS' to the Windows Explorer right-click menu."
-                Level='1'
-                Absent='allow'>
-                <ComponentRef Id='ContextMenuInstall'/>
+            <Feature Id="ContextMenuFeature" Title="Explorer Context Menu" Description="Add 'Scrub with ScrubRS' to the Windows Explorer right-click menu." Level="1">
+                <ComponentRef Id="ContextMenuInstall" />
             </Feature>
 
-            <Feature
-                Id='Environment'
-                Title='PATH Environment Variable'
-                Description='Add ScrubRS to the Windows PATH so it can be run from any terminal.'
-                Level='1'
-                Absent='allow'>
-                <ComponentRef Id='Path'/>
+            <Feature Id="Environment" Title="PATH Environment Variable" Description="Add ScrubRS to the Windows PATH so it can be run from any terminal." Level="1">
+                <ComponentRef Id="Path" />
             </Feature>
 
-            <Feature
-                Id='DesktopShortcutFeature'
-                Title='Desktop Shortcut'
-                Description='Create a desktop shortcut for ScrubRS.'
-                Level='2'
-                Absent='allow'>
-                <ComponentRef Id='DesktopShortcut'/>
+            <Feature Id="DesktopShortcutFeature" Title="Desktop Shortcut" Description="Create a desktop shortcut for ScrubRS." Level="2">
+                <ComponentRef Id="DesktopShortcut" />
             </Feature>
         </Feature>
 
-        <SetProperty Id='ARPINSTALLLOCATION' Value='[APPLICATIONFOLDER]' After='CostFinalize'/>
+        <SetProperty Id="ARPINSTALLLOCATION" Value="[APPLICATIONFOLDER]" After="CostFinalize" />
 
-        <Icon Id='ProductICO' SourceFile='assets\icon.ico'/>
-        <Property Id='ARPPRODUCTICON' Value='ProductICO' />
-        <Property Id='ARPHELPLINK' Value='https://github.com/andrei0x309/ScrubRS'/>
-        <Property Id='ARPURLINFOABOUT' Value='https://github.com/andrei0x309/ScrubRS'/>
-        <Property Id='ARPURLUPDATEINFO' Value='https://github.com/andrei0x309/ScrubRS/releases'/>
- 
+        <Icon Id="ProductICO" SourceFile="assets\icon.ico" />
+        <Property Id="ARPPRODUCTICON" Value="ProductICO" />
+        <Property Id="ARPHELPLINK" Value="https://github.com/andrei0x309/ScrubRS" />
+        <Property Id="ARPURLINFOABOUT" Value="https://github.com/andrei0x309/ScrubRS" />
+        <Property Id="ARPURLUPDATEINFO" Value="https://github.com/andrei0x309/ScrubRS/releases" />
+
         <!-- UI without EULA dialog -->
         <UI>
-            <UIRef Id='WixUI_FeatureTree'/>
-            <Publish Dialog='WelcomeDlg' Control='Next' Event='NewDialog' Value='CustomizeDlg' Order='99'>1</Publish>
-            <Publish Dialog='CustomizeDlg' Control='Back' Event='NewDialog' Value='WelcomeDlg' Order='99'>1</Publish>
+            <ui:WixUI Id="WixUI_FeatureTree" />
+            <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="CustomizeDlg" Order="99" />
+            <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="99" />
         </UI>
 
-    </Product>
+    </Package>
 
 </Wix>
