@@ -37,11 +37,23 @@ jobs:
       - name: Compile Inno Setup installer
         run: iscc installer.iss
 
+      - name: Install cargo-wix & build MSI installer
+        shell: pwsh
+        run: |
+          cargo install cargo-wix
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag.StartsWith("v")) { $tag = "v0.4.2" }
+          $msiPath = "target\installer\ScrubRS-$tag-x86_64.msi"
+          cargo wix --package ScrubRS --no-build --nocapture --output $msiPath
+          if (-not (Test-Path $msiPath)) {
+              throw "MSI installer was not created at $msiPath"
+          }
+
       - name: Create portable ZIP archive
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if (-not $tag.StartsWith("v")) { $tag = "v0.2.0" }
+          if (-not $tag.StartsWith("v")) { $tag = "v0.4.2" }
           $zipPath = "target\installer\ScrubRS-$tag-windows-x64-portable.zip"
           Compress-Archive -Path "target\release\ScrubRS.exe", "README.md", "LICENSE" -DestinationPath $zipPath -Force
 
@@ -52,4 +64,5 @@ jobs:
           generate_release_notes: true
           files: |
             target/installer/ScrubRS-Setup.exe
+            target/installer/ScrubRS-*-x86_64.msi
             target/installer/ScrubRS-*-windows-x64-portable.zip

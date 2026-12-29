@@ -1,55 +1,4 @@
 <?xml version='1.0' encoding='windows-1252'?>
-<!--
-  Copyright (C) 2017 Christopher R. Field.
-
-  Licensed under the Apache License, Version 2.0 (the "License");
-  you may not use this file except in compliance with the License.
-  You may obtain a copy of the License at
-
-  http://www.apache.org/licenses/LICENSE-2.0
-
-  Unless required by applicable law or agreed to in writing, software
-  distributed under the License is distributed on an "AS IS" BASIS,
-  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  See the License for the specific language governing permissions and
-  limitations under the License.
--->
-
-<!--
-  The "cargo wix" subcommand provides a variety of predefined variables available
-  for customization of this template. The values for each variable are set at
-  installer creation time. The following variables are available:
-
-  TargetTriple      = The rustc target triple name.
-  TargetEnv         = The rustc target environment. This is typically either
-                      "msvc" or "gnu" depending on the toolchain downloaded and
-                      installed.
-  TargetVendor      = The rustc target vendor. This is typically "pc", but Rust
-                      does support other vendors, like "uwp".
-  CargoTargetBinDir = The complete path to the directory containing the
-                      binaries (exes) to include. The default would be
-                      "target\release\". If an explicit rustc target triple is
-                      used, i.e. cross-compiling, then the default path would
-                      be "target\<CARGO_TARGET>\<CARGO_PROFILE>",
-                      where "<CARGO_TARGET>" is replaced with the "CargoTarget"
-                      variable value and "<CARGO_PROFILE>" is replaced with the
-                      value from the "CargoProfile" variable. This can also
-                      be overridden manually with the "target-bin-dir" flag.
-  CargoTargetDir    = The path to the directory for the build artifacts, i.e.
-                      "target".
-  CargoProfile      = The cargo profile used to build the binaries
-                      (usually "debug" or "release").
-  Version           = The version for the installer. The default is the
-                      "Major.Minor.Fix" semantic versioning number of the Rust
-                      package.
--->
-
-<!--
-  Please do not remove these pre-processor If-Else blocks. These are used with
-  the `cargo wix` subcommand to automatically determine the installation
-  destination for 32-bit versus 64-bit installers. Removal of these lines will
-  cause installation errors.
--->
 <?if $(sys.BUILDARCH) = x64 or $(sys.BUILDARCH) = arm64 ?>
     <?define PlatformProgramFilesFolder = "ProgramFiles64Folder" ?>
 <?else ?>
@@ -62,7 +11,7 @@
         Id='*'
         Name='ScrubRS'
         UpgradeCode='D4A600C0-A7AC-4E4D-B9FD-A312D3281DE3'
-        Manufacturer='Andrei O. (andrei0x309)'
+        Manufacturer='andrei0x309'
         Language='1033'
         Codepage='1252'
         Version='$(var.Version)'>
@@ -70,7 +19,7 @@
         <Package Id='*'
             Keywords='Installer'
             Description='A fast, lightweight Windows file and folder shredder with GUI and CLI modes.'
-            Manufacturer='Andrei O. (andrei0x309)'
+            Manufacturer='andrei0x309'
             InstallerVersion='450'
             Languages='1033'
             Compressed='yes'
@@ -88,126 +37,160 @@
         <Directory Id='TARGETDIR' Name='SourceDir'>
             <Directory Id='$(var.PlatformProgramFilesFolder)' Name='PFiles'>
                 <Directory Id='APPLICATIONFOLDER' Name='ScrubRS'>
-                    <!--
-                      Disabling the license sidecar file in the installer is a two step process:
-
-                      1. Comment out or remove the `Component` tag along with its contents.
-                      2. Comment out or remove the `ComponentRef` tag with the "License" Id
-                         attribute value further down in this file.
-                    -->
-                    <Component Id='License' Guid='*'>
-                        <File Id='LicenseFile'
+                    <Component Id='binary0' Guid='*'>
+                        <File
+                            Id='exe0'
+                            Name='ScrubRS.exe'
                             DiskId='1'
-                            Source='wix\License.rtf'
+                            Source='$(var.CargoTargetBinDir)\ScrubRS.exe'
                             KeyPath='yes'/>
                     </Component>
-                    
-                    <Directory Id='Bin' Name='bin'>
-                        <Component Id='Path' Guid='F239105C-2406-4A67-BFE3-00665C9F187F' KeyPath='yes'>
-                            <Environment
-                                Id='PATH'
-                                Name='PATH'
-                                Value='[Bin]'
-                                Permanent='no'
-                                Part='last'
-                                Action='set'
-                                System='yes'/>
-                        </Component>
-                        <Component Id='binary0' Guid='*'>
-                            <File
-                                Id='exe0'
-                                Name='ScrubRS.exe'
-                                DiskId='1'
-                                Source='$(var.CargoTargetBinDir)\ScrubRS.exe'
-                                KeyPath='yes'/>
-                        </Component>
-                    </Directory>
+
+                    <!-- Optional: Add to System PATH -->
+                    <Component Id='Path' Guid='F239105C-2406-4A67-BFE3-00665C9F187F' KeyPath='yes'>
+                        <Environment
+                            Id='PATH'
+                            Name='PATH'
+                            Value='[APPLICATIONFOLDER]'
+                            Permanent='no'
+                            Part='last'
+                            Action='set'
+                            System='yes'/>
+                    </Component>
+
+                    <!-- Optional: Install-time Explorer Context Menu (matches src/registry.rs) -->
+                    <Component Id='ContextMenuInstall' Guid='9F3B82A1-4D19-4C8E-A712-6B50E1D4C309'>
+                        <RegistryKey Root='HKCU' Key='Software\Classes\*\shell\ScrubRS' ForceCreateOnInstall='yes' ForceDeleteOnUninstall='yes'>
+                            <RegistryValue Type='string' Value='Scrub with ScrubRS' KeyPath='yes'/>
+                            <RegistryValue Name='Icon' Type='string' Value='[APPLICATIONFOLDER]ScrubRS.exe'/>
+                            <RegistryValue Name='MultiSelectModel' Type='string' Value='Player'/>
+                            <RegistryKey Key='command'>
+                                <RegistryValue Type='string' Value='"[APPLICATIONFOLDER]ScrubRS.exe" "%1"'/>
+                            </RegistryKey>
+                        </RegistryKey>
+
+                        <RegistryKey Root='HKCU' Key='Software\Classes\Directory\shell\ScrubRS' ForceCreateOnInstall='yes' ForceDeleteOnUninstall='yes'>
+                            <RegistryValue Type='string' Value='Scrub with ScrubRS'/>
+                            <RegistryValue Name='Icon' Type='string' Value='[APPLICATIONFOLDER]ScrubRS.exe'/>
+                            <RegistryValue Name='MultiSelectModel' Type='string' Value='Player'/>
+                            <RegistryKey Key='command'>
+                                <RegistryValue Type='string' Value='"[APPLICATIONFOLDER]ScrubRS.exe" "%1"'/>
+                            </RegistryKey>
+                        </RegistryKey>
+                    </Component>
+
+                    <!-- Always-On Uninstall Cleanup (HKCU Context Menu + %APPDATA%\ScrubRS) -->
+                    <Component Id='UninstallCleanup' Guid='8A4C2E91-5B73-4D12-9F04-7E31A6C8B210'>
+                        <RegistryValue
+                            Root='HKCU'
+                            Key='Software\ScrubRS\Installer'
+                            Name='Installed'
+                            Type='integer'
+                            Value='1'
+                            KeyPath='yes'/>
+                        <RemoveRegistryKey Root='HKCU' Key='Software\Classes\*\shell\ScrubRS' Action='removeOnUninstall'/>
+                        <RemoveRegistryKey Root='HKCU' Key='Software\Classes\Directory\shell\ScrubRS' Action='removeOnUninstall'/>
+                        <RemoveFile Id='RemoveAppDataFiles' Directory='AppDataScrubRSFolder' Name='*.*' On='uninstall'/>
+                        <RemoveFolder Id='RemoveAppDataFolder' Directory='AppDataScrubRSFolder' On='uninstall'/>
+                    </Component>
                 </Directory>
+            </Directory>
+
+            <!-- Start Menu Folder -->
+            <Directory Id='ProgramMenuFolder'>
+                <Directory Id='ApplicationProgramsFolder' Name='ScrubRS'/>
+            </Directory>
+
+            <!-- Desktop Folder -->
+            <Directory Id='DesktopFolder'/>
+
+            <!-- %APPDATA%\ScrubRS (for uninstall cleanup) -->
+            <Directory Id='AppDataFolder'>
+                <Directory Id='AppDataScrubRSFolder' Name='ScrubRS'/>
             </Directory>
         </Directory>
 
+        <!-- Start Menu Shortcut -->
+        <DirectoryRef Id='ApplicationProgramsFolder'>
+            <Component Id='ApplicationShortcut' Guid='3E9B71D4-1C82-4A95-8F60-2D49E0B7C531'>
+                <Shortcut Id='ApplicationStartMenuShortcut'
+                    Name='ScrubRS'
+                    Description='Fast Windows file and folder shredder'
+                    Target='[APPLICATIONFOLDER]ScrubRS.exe'
+                    WorkingDirectory='APPLICATIONFOLDER'/>
+                <RemoveFolder Id='CleanUpShortCut' Directory='ApplicationProgramsFolder' On='uninstall'/>
+                <RegistryValue Root='HKCU' Key='Software\ScrubRS\Installer' Name='StartMenuShortcut' Type='integer' Value='1' KeyPath='yes'/>
+            </Component>
+        </DirectoryRef>
+
+        <!-- Optional: Desktop Shortcut -->
+        <DirectoryRef Id='DesktopFolder'>
+            <Component Id='DesktopShortcut' Guid='7C1D48E2-9A05-4B63-8E21-5F94A2C7D814'>
+                <Shortcut Id='ApplicationDesktopShortcut'
+                    Name='ScrubRS'
+                    Description='Fast Windows file and folder shredder'
+                    Target='[APPLICATIONFOLDER]ScrubRS.exe'
+                    WorkingDirectory='APPLICATIONFOLDER'/>
+                <RegistryValue Root='HKCU' Key='Software\ScrubRS\Installer' Name='DesktopShortcut' Type='integer' Value='1' KeyPath='yes'/>
+            </Component>
+        </DirectoryRef>
+
+        <!-- Feature Tree (replaces Inno Setup [Tasks]) -->
         <Feature
             Id='Binaries'
-            Title='Application'
-            Description='Installs all binaries and the license.'
+            Title='ScrubRS Application'
+            Description='Installs ScrubRS and Start Menu shortcut.'
             Level='1'
             ConfigurableDirectory='APPLICATIONFOLDER'
             AllowAdvertise='no'
             Display='expand'
             Absent='disallow'>
-            <!--
-              Comment out or remove the following `ComponentRef` tag to remove
-              the license sidecar file from the installer.
-            -->
-            <ComponentRef Id='License'/>
-            
             <ComponentRef Id='binary0'/>
+            <ComponentRef Id='ApplicationShortcut'/>
+            <ComponentRef Id='UninstallCleanup'/>
+
+            <Feature
+                Id='ContextMenuFeature'
+                Title='Explorer Context Menu'
+                Description="Add 'Scrub with ScrubRS' to the Windows Explorer right-click menu."
+                Level='1'
+                Absent='allow'>
+                <ComponentRef Id='ContextMenuInstall'/>
+            </Feature>
 
             <Feature
                 Id='Environment'
                 Title='PATH Environment Variable'
-                Description='Add the install location of the [ProductName] executable to the PATH system environment variable. This allows the [ProductName] executable to be called from any location.'
+                Description='Add ScrubRS to the Windows PATH so it can be run from any terminal.'
                 Level='1'
                 Absent='allow'>
                 <ComponentRef Id='Path'/>
+            </Feature>
+
+            <Feature
+                Id='DesktopShortcutFeature'
+                Title='Desktop Shortcut'
+                Description='Create a desktop shortcut for ScrubRS.'
+                Level='2'
+                Absent='allow'>
+                <ComponentRef Id='DesktopShortcut'/>
             </Feature>
         </Feature>
 
         <SetProperty Id='ARPINSTALLLOCATION' Value='[APPLICATIONFOLDER]' After='CostFinalize'/>
 
-        
-        <!--
-          Uncomment the following `Icon` and `Property` tags to change the product icon.
-
-          The product icon is the graphic that appears in the Add/Remove
-          Programs control panel for the application.
-        -->
-        <!--<Icon Id='ProductICO' SourceFile='wix\Product.ico'/>-->
-        <!--<Property Id='ARPPRODUCTICON' Value='ProductICO' />-->
-
-        <Property Id='ARPHELPLINK' Value='https://flashsoft.eu/projects'/>
-        
+        <Icon Id='ProductICO' SourceFile='assets\icon.ico'/>
+        <Property Id='ARPPRODUCTICON' Value='ProductICO' />
+        <Property Id='ARPHELPLINK' Value='https://github.com/andrei0x309/ScrubRS'/>
+        <Property Id='ARPURLINFOABOUT' Value='https://github.com/andrei0x309/ScrubRS'/>
+        <Property Id='ARPURLUPDATEINFO' Value='https://github.com/andrei0x309/ScrubRS/releases'/>
+ 
+        <!-- UI without EULA dialog -->
         <UI>
             <UIRef Id='WixUI_FeatureTree'/>
-            <!--
-              Disabling the EULA dialog in the installer is a two step process:
-
-                 1. Uncomment the following two `Publish` tags
-                 2. Comment out or remove the `<WiXVariable Id='WixUILicenseRtf'...` tag further down
-
-            -->
-            <!--<Publish Dialog='WelcomeDlg' Control='Next' Event='NewDialog' Value='CustomizeDlg' Order='99'>1</Publish>-->
-            <!--<Publish Dialog='CustomizeDlg' Control='Back' Event='NewDialog' Value='WelcomeDlg' Order='99'>1</Publish>-->
-            
+            <Publish Dialog='WelcomeDlg' Control='Next' Event='NewDialog' Value='CustomizeDlg' Order='99'>1</Publish>
+            <Publish Dialog='CustomizeDlg' Control='Back' Event='NewDialog' Value='WelcomeDlg' Order='99'>1</Publish>
         </UI>
-
-        <!--
-          Disabling the EULA dialog in the installer requires commenting out
-          or removing the following `WixVariable` tag
-        -->
-        <WixVariable Id='WixUILicenseRtf' Value='wix\License.rtf'/>
-        
-        
-        <!--
-          Uncomment the next `WixVariable` tag to customize the installer's
-          Graphical User Interface (GUI) and add a custom banner image across
-          the top of each screen. See the WiX Toolset documentation for details
-          about customization.
-
-          The banner BMP dimensions are 493 x 58 pixels.
-        -->
-        <!--<WixVariable Id='WixUIBannerBmp' Value='wix\Banner.bmp'/>-->
-
-        
-        <!--
-          Uncomment the next `WixVariable` tag to customize the installer's
-          Graphical User Interface (GUI) and add a custom image to the first
-          dialog, or screen. See the WiX Toolset documentation for details about
-          customization.
-
-          The dialog BMP dimensions are 493 x 312 pixels.
-        -->
-        <!--<WixVariable Id='WixUIDialogBmp' Value='wix\Dialog.bmp'/>-->
 
     </Product>
 

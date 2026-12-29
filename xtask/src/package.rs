@@ -19,14 +19,45 @@ pub fn build_local_artifacts(tag: &str) -> Result<(), String> {
         return Err(format!("Binary not found at {}", raw_exe.display()));
     }
 
+    let msi_path = format!("target/installer/ScrubRS-{tag}-x86_64.msi");
+    build_msi(&msi_path)?;
+
     let portable_zip = format!("target/installer/ScrubRS-{tag}-windows-x64-portable.zip");
     create_portable_zip(&portable_zip)?;
 
     println!(
-        "\n[Dry Run] Local build & packaging succeeded for {tag}:\n  - {}\n  - {}",
+        "\n[Dry Run] Local build & packaging succeeded for {tag}:\n  - {}\n  - {}\n  - {}",
         setup_exe.display(),
+        msi_path,
         portable_zip
     );
+    Ok(())
+}
+
+fn build_msi(dest_msi: &str) -> Result<(), String> {
+    println!("==> Packaging MSI installer: {dest_msi}");
+    let dest_path = Path::new(dest_msi);
+    if dest_path.exists() {
+        fs::remove_file(dest_path)
+            .map_err(|e| format!("Failed to remove existing MSI: {e}"))?;
+    }
+
+    run_cmd(
+        "cargo",
+        &[
+            "wix",
+            "--package",
+            "ScrubRS",
+            "--no-build",
+            "--nocapture",
+            "--output",
+            dest_msi,
+        ],
+    )?;
+
+    if !dest_path.exists() {
+        return Err(format!("MSI installer was not created at {dest_msi}"));
+    }
     Ok(())
 }
 
