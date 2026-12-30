@@ -1,10 +1,20 @@
-## [0.4.2] - 2026-12-26
+## [0.5.1] - 2026-12-30
 
 ### 🚀 Features
 
-- Update pad.xml file size information and improve window visibility handling in UI
-- Update version to 0.4.2 in installer and pad.xml files
-## [0.4.1] - 2026-12-26
+- Add cargo wix & authors in Cargo.toml
+- Add MSI installer support using cargo-wix and update packaging process
+- Enhance MSI installer support with WiX and update packaging process
+- Update Cargo.toml to include additional metadata and exclude patterns
+- Add publishing step to crates.io in release workflow
+- Add package manager installation instructions to README
+- Update version to 0.5.1 and add recycle bin functionality
+
+### ⚙️ Miscellaneous Tasks
+
+- Add wix to exclude
+- Clear dep warning field-offset v0.3.7 -> v0.3.8
+## [0.4.2] - 2026-12-26
 
 ### 🚀 Features
 
@@ -14,6 +24,8 @@
 - Include CHANGELOG.md and pad.xml in version bump commit
 - Update version to 0.4.1 in Cargo files and add cleanup workflow for old releases
 - Update version to 0.4.1 and enhance release process with conditional commit
+- Update pad.xml file size information and improve window visibility handling in UI
+- Update version to 0.4.2 in installer and pad.xml files
 
 ### 🚜 Refactor
 
