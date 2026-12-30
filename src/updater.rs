@@ -1,10 +1,11 @@
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Networking::WinHttp::{
-    INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE,
-    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect,
-    WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders,
-    WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
+    INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER,
+    WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen,
+    WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData,
+    WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
 };
 
 use crate::constants::{
@@ -44,22 +45,43 @@ fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+fn format_winhttp_error(action: &str, err: std::io::Error) -> String {
+    match err.raw_os_error() {
+        Some(12002) => format!("{action}: connection timed out (check your internet connection)."),
+        Some(12007) => format!("{action}: could not resolve GitHub host (DNS lookup failed)."),
+        Some(12029) => format!("{action}: could not connect to GitHub."),
+        Some(code) => format!("{action}: WinHTTP error {code}."),
+        None => format!("{action}: {err}"),
+    }
+}
+
 fn https_get(host: &str, path: &str, accept: Option<&str>) -> Result<(u32, String), String> {
+    match https_get_with_access(host, path, accept, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY) {
+        Ok(res) => Ok(res),
+        Err(12002) => {
+            // Retry directly without proxy auto-discovery in case Windows WPAD stalled
+            https_get_with_access(host, path, accept, WINHTTP_ACCESS_TYPE_NO_PROXY)
+                .map_err(|code| format_winhttp_error("Network request failed", std::io::Error::from_raw_os_error(code)))
+        }
+        Err(code) => Err(format_winhttp_error(
+            "Network request failed",
+            std::io::Error::from_raw_os_error(code),
+        )),
+    }
+}
+
+fn https_get_with_access(
+    host: &str,
+    path: &str,
+    accept: Option<&str>,
+    access_type: u32,
+) -> Result<(u32, String), i32> {
     let user_agent = to_wide(&format!("ScrubRS/{CURRENT_VERSION}"));
     let session = HandleGuard(unsafe {
-        WinHttpOpen(
-            user_agent.as_ptr(),
-            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-            null(),
-            null(),
-            0,
-        )
+        WinHttpOpen(user_agent.as_ptr(), access_type, null(), null(), 0)
     });
     if session.0.is_null() {
-        return Err(format!(
-            "WinHttpOpen failed: {}",
-            std::io::Error::last_os_error()
-        ));
+        return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
     }
 
     unsafe {
@@ -71,10 +93,7 @@ fn https_get(host: &str, path: &str, accept: Option<&str>) -> Result<(u32, Strin
         WinHttpConnect(session.0, host_w.as_ptr(), INTERNET_DEFAULT_HTTPS_PORT, 0)
     });
     if connect.0.is_null() {
-        return Err(format!(
-            "WinHttpConnect failed: {}",
-            std::io::Error::last_os_error()
-        ));
+        return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
     }
 
     let method_w = to_wide("GET");
@@ -91,10 +110,7 @@ fn https_get(host: &str, path: &str, accept: Option<&str>) -> Result<(u32, Strin
         )
     });
     if request.0.is_null() {
-        return Err(format!(
-            "WinHttpOpenRequest failed: {}",
-            std::io::Error::last_os_error()
-        ));
+        return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
     }
 
     let headers_w = accept.map(|a| to_wide(&format!("Accept: {a}\r\n")));
@@ -103,20 +119,12 @@ fn https_get(host: &str, path: &str, accept: Option<&str>) -> Result<(u32, Strin
         None => (null(), 0),
     };
 
-    let sent =
-        unsafe { WinHttpSendRequest(request.0, headers_ptr, headers_len, null_mut(), 0, 0, 0) };
-    if sent == 0 {
-        return Err(format!(
-            "Network request failed: {}",
-            std::io::Error::last_os_error()
-        ));
+    if unsafe { WinHttpSendRequest(request.0, headers_ptr, headers_len, null_mut(), 0, 0, 0) } == 0 {
+        return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
     }
 
     if unsafe { WinHttpReceiveResponse(request.0, null_mut()) } == 0 {
-        return Err(format!(
-            "Failed to receive response: {}",
-            std::io::Error::last_os_error()
-        ));
+        return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
     }
 
     let mut status_code: u32 = 0;
@@ -132,20 +140,14 @@ fn https_get(host: &str, path: &str, accept: Option<&str>) -> Result<(u32, Strin
         )
     } == 0
     {
-        return Err(format!(
-            "Failed to read HTTP status: {}",
-            std::io::Error::last_os_error()
-        ));
+        return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
     }
 
     let mut body = Vec::new();
     loop {
         let mut available: u32 = 0;
         if unsafe { WinHttpQueryDataAvailable(request.0, &raw mut available) } == 0 {
-            return Err(format!(
-                "WinHttpQueryDataAvailable failed: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
         }
         if available == 0 {
             break;
@@ -162,18 +164,15 @@ fn https_get(host: &str, path: &str, accept: Option<&str>) -> Result<(u32, Strin
             )
         } == 0
         {
-            return Err(format!(
-                "WinHttpReadData failed: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(-1));
         }
         chunk.truncate(downloaded as usize);
         body.extend_from_slice(&chunk);
     }
 
-    let text = String::from_utf8_lossy(&body).into_owned();
-    Ok((status_code, text))
+    Ok((status_code, String::from_utf8_lossy(&body).into_owned()))
 }
+
 
 /// Checks https://github.com/andrei0x309/ScrubRS for the latest version.
 /// Tries the GitHub Releases API first, and falls back to `Cargo.toml` on `main`

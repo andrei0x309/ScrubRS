@@ -39,6 +39,15 @@
                             <RegistryValue Type="string" Value="&quot;[APPLICATIONFOLDER]ScrubRS.exe&quot; &quot;%1&quot;" />
                         </RegistryKey>
                     </RegistryKey>
+
+                    <RegistryKey Root="HKCU" Key="Software\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\ScrubRS" ForceCreateOnInstall="yes" ForceDeleteOnUninstall="yes">
+                        <RegistryValue Type="string" Value="Scrub Recycle Bin with ScrubRS" />
+                        <RegistryValue Name="Icon" Type="string" Value="[APPLICATIONFOLDER]ScrubRS.exe" />
+                        <RegistryKey Key="command">
+                            <RegistryValue Type="string" Value="&quot;[APPLICATIONFOLDER]ScrubRS.exe&quot; --recycle-bin" />
+                        </RegistryKey>
+                    </RegistryKey>
+
                 </Component>
 
                 <!-- Always-On Uninstall Cleanup (HKCU Context Menu + %APPDATA%\ScrubRS) -->
@@ -46,6 +55,7 @@
                     <RegistryValue Root="HKCU" Key="Software\ScrubRS\Installer" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
                     <RemoveRegistryKey Root="HKCU" Key="Software\Classes\*\shell\ScrubRS" Action="removeOnUninstall" />
                     <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\ScrubRS" Action="removeOnUninstall" />
+                    <RemoveRegistryKey Root="HKCU" Key="Software\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\ScrubRS" Action="removeOnUninstall" />
                     <RemoveFile Id="RemoveAppDataFiles" Directory="AppDataScrubRSFolder" Name="*.*" On="uninstall" />
                     <RemoveFolder Id="RemoveAppDataFolder" Directory="AppDataScrubRSFolder" On="uninstall" />
                 </Component>

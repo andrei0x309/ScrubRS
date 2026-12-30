@@ -4,6 +4,7 @@ mod cli;
 mod config;
 mod constants;
 mod ipc;
+mod recycle_bin;
 mod registry;
 mod shredder;
 mod ssd;
@@ -33,11 +34,15 @@ fn main() -> ExitCode {
     }
 
     // 2. Collect valid file/folder paths passed via Explorer or drag-and-drop
-    let initial_targets: Vec<PathBuf> = env::args_os()
+    let mut initial_targets: Vec<PathBuf> = env::args_os()
         .skip(1)
         .map(PathBuf::from)
         .filter(|p| p.is_file() || p.is_dir())
         .collect();
+
+    if args.iter().any(|a| a == "--recycle-bin") {
+        initial_targets.extend(recycle_bin::collect_recycle_bin_items());
+    }
 
     // 3. Either forward targets to an existing GUI instance OR become the single primary instance
     let listener = loop {

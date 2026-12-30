@@ -141,6 +141,10 @@ impl ScrubApp {
                 }
             }
 
+            if completed_files > 0 {
+                crate::recycle_bin::refresh_recycle_bin_icon();
+            }
+
             let was_cancelled = cancel.load(Ordering::SeqCst);
             if let Ok(mut s) = state.lock() {
                 if !was_cancelled {

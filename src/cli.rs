@@ -59,6 +59,14 @@ pub fn run(args: &[String]) -> ExitCode {
             }
             "--cli" => {}
             "--no-ssd-opt" => auto_ssd = false,
+            "--recycle-bin" => {
+                let bin_items = crate::recycle_bin::collect_recycle_bin_items();
+                if bin_items.is_empty() {
+                    println!("Recycle Bin is already empty.");
+                    return ExitCode::SUCCESS;
+                }
+                targets.extend(bin_items);
+            }
             "-y" | "--yes" => skip_confirm = true,
             "-a" | "--algo" => {
                 let Some(val) = iter.next() else {
@@ -186,6 +194,10 @@ pub fn run(args: &[String]) -> ExitCode {
         let _ = fs::remove_dir(&target_dir);
     }
 
+    if total_files > failed {
+        crate::recycle_bin::refresh_recycle_bin_icon();
+    }
+
     if failed > 0 {
         eprintln!("Completed with {failed} error(s).");
         ExitCode::FAILURE
@@ -208,6 +220,8 @@ fn print_help() {
           -y, --yes             Skip confirmation prompt\n  \
           --check-update        Check GitHub for a newer version\n  \
           -V, --version         Print version information\n  \
-          -h, --help            Show this help message"
+          -h, --help            Show this help message
+           --recycle-bin         Queue all items from the Windows Recycle Bin\n  \
+"
     );
 }

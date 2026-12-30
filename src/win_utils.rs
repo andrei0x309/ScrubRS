@@ -49,10 +49,6 @@ pub fn is_window_hidden() -> bool {
     IS_HIDDEN.load(Ordering::SeqCst)
 }
 
-pub fn set_window_hidden(hidden: bool) {
-    IS_HIDDEN.store(hidden, Ordering::SeqCst);
-}
-
 pub fn show_main_window() {
     let raw = MAIN_HWND.load(Ordering::SeqCst);
     if raw == 0 {

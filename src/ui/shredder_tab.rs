@@ -67,6 +67,27 @@ pub fn render(app: &mut ScrubApp, ui: &mut egui::Ui, ctx: &egui::Context, busy: 
         }
 
         if ui
+            .add_enabled(!busy && !modal_open, egui::Button::new("+ Recycle Bin"))
+            .on_hover_text("Queue all items currently in the Windows Recycle Bin")
+            .clicked()
+        {
+            let bin_items = crate::recycle_bin::collect_recycle_bin_items();
+            if bin_items.is_empty() {
+                if let Ok(mut s) = app.state.lock() {
+                    s.status = "Recycle Bin is empty.".to_owned();
+                }
+            } else {
+                let count = bin_items.len();
+                for path in bin_items {
+                    app.enqueue_target(path, ctx);
+                }
+                if let Ok(mut s) = app.state.lock() {
+                    s.status = format!("Queued {count} Recycle Bin item(s).");
+                }
+            }
+        }
+
+        if ui
             .add_enabled(
                 !busy && has_items && !modal_open,
                 egui::Button::new("Clear"),

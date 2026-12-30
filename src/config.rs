@@ -45,10 +45,11 @@ impl Algorithm {
     pub fn from_id(id: &str) -> Self {
         match id.trim() {
             "1pass" => Algorithm::Zero1Pass,
+            "2pass" => Algorithm::RandomZero2Pass,
             "dod3" => Algorithm::DoD3Pass,
             #[cfg(debug_assertions)]
             "dummy" => Algorithm::DummyTest,
-            _ => Algorithm::RandomZero2Pass,
+            _ => Algorithm::Zero1Pass,
         }
     }
 }
@@ -63,7 +64,7 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            algorithm: Algorithm::RandomZero2Pass,
+            algorithm: Algorithm::Zero1Pass,
             confirm_before_scrub: true,
             auto_ssd_optimize: true,
         }

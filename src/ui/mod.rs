@@ -231,11 +231,7 @@ impl eframe::App for ScrubApp {
 
         if ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if ctx.input(|i| i.viewport().close_requested()) {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                crate::win_utils::hide_main_window();
-            }
-            crate::win_utils::set_window_hidden(true);
+            crate::win_utils::hide_main_window();
         }
 
         let busy = self.is_shredding.load(Ordering::SeqCst);

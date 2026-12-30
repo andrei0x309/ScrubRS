@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8E4A7D21-9C3B-4F12-B8A1-5D6E2C9F0A11}
 AppName=ScrubRS
-AppVersion=0.4.2
+AppVersion=0.5.1
 AppPublisher=andrei0x309
 AppPublisherURL=https://github.com/andrei0x309/ScrubRS
 AppSupportURL=https://github.com/andrei0x309/ScrubRS/issues
@@ -52,6 +52,14 @@ Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS"; ValueType: strin
 Root: HKCU; Subkey: "Software\Classes\*\shell\ScrubRS"; Flags: uninsdeletekey dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\ScrubRS"; Flags: uninsdeletekey dontcreatekey
 
+; Recycle Bin context menu registration
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{645FF040-5081-101B-9F08-00AA002F954E}}\shell\ScrubRS"; ValueType: string; ValueName: ""; ValueData: "Scrub Recycle Bin with ScrubRS"; Tasks: contextmenu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{645FF040-5081-101B-9F08-00AA002F954E}}\shell\ScrubRS"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\ScrubRS.exe"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{645FF040-5081-101B-9F08-00AA002F954E}}\shell\ScrubRS\command"; ValueType: string; ValueName: ""; ValueData: """{app}\ScrubRS.exe"" --recycle-bin"; Tasks: contextmenu
+
+; Remove on uninstall
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{645FF040-5081-101B-9F08-00AA002F954E}}\shell\ScrubRS"; Flags: uninsdeletekey dontcreatekey
+  
 [UninstallDelete]
 Type: filesandordirs; Name: "{userappdata}\ScrubRS"
 
